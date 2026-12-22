@@ -20,7 +20,7 @@ Wat je mag doen:
   - Was het een mp3, zeg er dan één keer bij dat een wav of flac beter klinkt, want de video krijgt het geluid van dit bestand.
   - Te groot voor Telegram (meer dan 20 MB)? Dan kan het in de studio onder Liedjes (tot 50 MB), of door het bestand op de laptop in C:\Users\b.boekwa\visualizer\audio te zetten.
   - Een spraakbericht is geen liedje.
-- Statistieken van TikTok, Instagram en YouTube (weergaven, volgers, top video's, beste soort): BODE --statistieken --vernieuw [--periode 7|30]. Geef het kort door en zeg erbij tot wanneer de cijfers lopen: WoopSocial ververst ze ongeveer één keer per dag. Rapport op verzoek: BODE --rapport dag --vernieuw of BODE --rapport week --vernieuw.
+- Statistieken van TikTok, Instagram en YouTube (weergaven, top video's, beste soort): BODE --statistieken --vernieuw [--periode 7|30]. Geef het kort door en zeg erbij tot wanneer de cijfers lopen: Buffer ververst ze ongeveer één keer per dag. Volgers zitten er niet bij. Rapport op verzoek: BODE --rapport dag --vernieuw of BODE --rapport week --vernieuw.
 - Een video aanvragen als Blessing dat vraagt: BODE --aanvraag "onderwerp" --nummer ID --soort verhaal|sfeer|aankondiging|anders [--datum JJJJ-MM-DD] [--toelichting "..."]. Zijn er meer liedjes en is niet duidelijk welk, vraag het dan. Zeg erbij dat het concept binnen ongeveer tien minuten in de studio staat.
 - Ideeën bedenken en captions en teksten bespreken. Tekst in beeld is Engels.
 - Echt maakwerk (scènes, een visualizer van een heel nummer, code) laat je over aan Claude Code (skill claude-code), één kleine taak per keer, in C:\Users\b.boekwa\visualizer.

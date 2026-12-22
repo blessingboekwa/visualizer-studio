@@ -64,7 +64,7 @@ export async function startNep({ poort = 0, app = false } = {}) {
 
   function tabelVerzoek(method, tabel, q, body, prefer, dienst) {
     const t = schema[tabel] || fout("PGRST205", 404, `tabel ${tabel} bestaat niet`), rijen = db[tabel];
-    const filters = [...q].filter(([k]) => !["select", "order", "limit", "columns", "on_conflict"].includes(k));
+    const filters = [...q].filter(([k]) => !["select", "order", "limit", "offset", "columns", "on_conflict"].includes(k));
     for (const [k] of filters) if (!t.kolommen[k]) fout("42703", 400, `kolom ${tabel}.${k} bestaat niet`);
     const past = (r) => filters.every(([k, v]) => test(r, k, v));
     const kies = (lijst) => {
@@ -79,7 +79,8 @@ export async function startNep({ poort = 0, app = false } = {}) {
       const orde = (q.get("order") || "").split(",").filter(Boolean).map((o) => o.split("."));
       for (const [k] of orde) if (!t.kolommen[k]) fout("42703", 400, `kolom ${tabel}.${k} bestaat niet`);
       r = r.toSorted((a, b) => { for (const [k, richting] of orde) { const c = vergelijk(a[k], b[k]); if (c) return richting === "desc" ? -c : c; } return 0; });
-      return kies(r.slice(0, Number(q.get("limit")) || undefined));
+      const van = Number(q.get("offset")) || 0;
+      return kies(r.slice(van, van + (Number(q.get("limit")) || 1000)));
     }
     if (method === "DELETE") { const weg = rijen.filter(past); db[tabel] = rijen.filter((r) => !weg.includes(r)); return []; }
     if (method === "PATCH") {

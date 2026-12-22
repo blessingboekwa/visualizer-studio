@@ -18,7 +18,7 @@ Het is afgeleid van de Jij regelt 't studio, maar staat er helemaal los van: eig
 | Database | Supabase (project visualizer-studio) | Alles staat in `supabase/schema.sql`. |
 | Bode | `bode/bode.mjs`, elke minuut op de laptop | Zet video's en liedjes in de studio, pakt aanvragen, feedback en uploads op, stuurt meldingen, post, haalt cijfers op, ruimt op en start de klusjesman. |
 | Klusjesman | `bode/klus.mjs` + `bode/maken.mjs` | Maakt concepten en video's en verwerkt feedback. Eén klus tegelijk. |
-| Posten | `bode/posten.mjs` | Zet ingeplande video's in WoopSocial, dat ze plaatst. |
+| Posten | `bode/posten.mjs` + `bode/buffer.mjs` | Zet ingeplande video's in Buffer, dat ze op tijd plaatst. |
 | Videoproject | `C:\Users\b.boekwa\visualizer` | Muziek (`audio/`), scènes (`themes/`), recepten (`videos/`) en de renderer (`tools/studio_render.py`). Eigen CLAUDE.md. |
 | Hermes | `hermes/` | Geeft overzichten en rapporten, neemt aanvragen en liedjes aan in Telegram. |
 
@@ -37,6 +37,8 @@ Het is afgeleid van de Jij regelt 't studio, maar staat er helemaal los van: eig
 - **Liedjes.** Toevoegen kan in de app (tot 50 MB), via Hermes in Telegram (tot 20 MB) of door een bestand in `visualizer\audio` te zetten (geen limiet). De video krijgt het geluid van dat bestand, dus liever wav of flac dan mp3. Een nieuwe versie wordt gebruikt voor nieuwe video's; bestaande video's houden de oude.
 - **Feedback is het akkoord.** Feedback op alleen tekst in beeld is in ongeveer een minuut klaar; feedback op het beeld vraagt een nieuwe render.
 - **Alleen korte video's gaan automatisch** (8 tot 60 seconden). Een visualizer van een heel nummer maak je met Claude Code in `C:\Users\b.boekwa\visualizer`.
+- **Inplannen kan overal.** De laptop moet dan wel aanstaan, want hij stuurt het bestand naar Buffer. Op het moment van posten mag hij uit zijn. TikTok en Instagram staan hooguit vijf hashtags toe.
+- **Alleen de muziekaccounts.** De studio post alleen op de accounts die Blessing heeft bevestigd; de app noemt ze bij het inplannen. De Jij regelt 't-accounts zitten in een andere dienst.
 - **Eén zware render tegelijk.** Is de andere studio bezig, dan wacht deze.
 - Lukt een aanvraag twee keer niet, dan stopt hij en verschijnt de knop "Probeer opnieuw". Bij een bereikte Claude-limiet wacht hij een uur.
 
@@ -50,5 +52,5 @@ Het is afgeleid van de Jij regelt 't studio, maar staat er helemaal los van: eig
 ## Werkwijze voor wijzigingen
 
 - Tests: zie `CLAUDE.md`. Lokaal bekijken met een nagemaakte database: `node bode/test/nep-supabase.mjs` en open `http://localhost:8787` (wachtwoord `test`).
-- Na elke app-wijziging het nummer in `app/sw.js` ophogen (nu `viz-studio-v1`).
+- Na elke app-wijziging het nummer in `app/sw.js` ophogen (nu `viz-studio-v2`).
 - Database-wijzigingen: aanpassen in `supabase/schema.sql` én als losse `alter table` draaien in de SQL Editor.

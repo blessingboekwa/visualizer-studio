@@ -2,7 +2,7 @@
 
 Bij elke stap staat wie hem doet. Geheimen (wachtwoorden, geheime sleutels) deel je nooit in een chat en ze komen nooit in git. Reken voor jouw deel op ongeveer een half uur.
 
-> **Stand op 22 december 2026.** Klaar: stap 1 tot en met 4 en stap 6 (eigen gratis organisatie "Muziekvisualizers", project `visualizer-studio`, database, account, sleutel, app online), de Windows-taak, de Hermes-instructies en de back-up. Nog te doen door Blessing: de app op de iPhone (7). Stap 5 (WoopSocial) is een keuze; daar hangen inplannen, cijfers en de twee Hermes-rapporten van af.
+> **Stand op 22 december 2026.** Klaar: stap 1 tot en met 4 en stap 6 (eigen gratis organisatie "Muziekvisualizers", project `visualizer-studio`, database, account, sleutel, app online), de Windows-taak, de Hermes-instructies en de back-up. Nog te doen door Blessing: de muziekaccounts koppelen in Buffer (5) en de app op de iPhone (7). Zonder stap 5 werkt alles behalve inplannen en cijfers.
 
 ## 1. Supabase-project (jij)
 
@@ -35,18 +35,19 @@ Bij elke stap staat wie hem doet. Geheimen (wachtwoorden, geheime sleutels) deel
 - **Project URL** en **Publishable key** (begint met `sb_publishable_`) zijn openbaar bedoeld. Die mag je in de chat aan Claude geven.
 - **Secret key** (begint met `sb_secret_`) is geheim. Vraag Claude om "het dingetje met de sterretjes"; dan komt hij in `bode/.env` zonder dat hij in de chat staat.
 
-## 5. Je muziekaccounts (jij)
+## 5. Je muziekaccounts (jij, op de laptop)
 
-Dit is alleen nodig voor inplannen vanuit de app en voor cijfers. De rest werkt ook zonder: je plaatst de video dan zelf en tikt in de app op **Ik heb hem zelf al geplaatst**.
+Hiermee plan je video's in vanaf je telefoon, waar je ook bent, en komen er cijfers binnen.
 
-**Geen tweede gratis WoopSocial-login maken.** WoopSocial staat één gratis account per persoon toe (voorwaarden, gelezen op 22 december 2026). Gratis passen er twee sociale accounts in, en die gebruikt de Jij regelt 't studio al. Er passen pas muziekaccounts bij met het betaalde Pro-abonnement (toen $29 per maand, 20 accounts).
+De muziek loopt via **Buffer** en niet via WoopSocial. WoopSocial staat één gratis account per persoon toe, en dat gebruikt de Jij regelt 't studio al. Buffer is gratis voor drie accounts (TikTok, Instagram en YouTube), met tot tien ingeplande posts per account (prijzen en voorwaarden gelezen op 22 december 2026).
 
-Kies je daarvoor, dan in deze volgorde:
+1. Maak een gratis account op https://buffer.com/signup.
+2. Log in dezelfde browser eerst in op de TikTok, Instagram en YouTube **van je muziek**. Buffer koppelt het account dat op dat moment is ingelogd, en dat kan ook dat van Jij regelt 't zijn.
+3. Koppel ze op https://publish.buffer.com/settings/channels. Je Instagram moet een professioneel account zijn (bedrijf of creator). Omzetten is gratis en doe je in de Instagram-app.
+4. Maak een API-sleutel op https://publish.buffer.com/settings/api, met alle rechten aan, en kopieer hem.
+5. Dubbelklik op `C:\Users\b.boekwa\Apps\visualizer-studio\Muziekaccounts koppelen.cmd`. Plak de sleutel (je ziet alleen sterretjes) en controleer de namen. Typ `ja` als het je muziekaccounts zijn. De studio post daarna alleen op die accounts.
 
-1. **Claude zet eerst de Jij regelt 't studio vast op haar eigen accounts.** Die studio pakt nu het eerste TikTok-account dat ze vindt en telt de cijfers van alle accounts bij elkaar op. Koppel dus nog niets voordat dit gedaan is, anders kan een video op het verkeerde account komen.
-2. Jij neemt Pro en koppelt je TikTok, Instagram en YouTube voor je muziek, het liefst in een eigen project (Business Profile) "Muziek".
-3. Maak een API-sleutel en geef die net als de vorige geheime sleutel ("het dingetje met de sterretjes").
-4. Vertel Claude de gebruikersnamen van de drie accounts. De bode post alleen op accounts met precies die naam.
+Goed om te weten: de laptop moet aanstaan als je een video inplant, want dan gaat het bestand naar Buffer. Op het moment van posten mag hij uit zijn. Een video zelf plaatsen kan altijd: tik daarna in de app op **Ik heb hem zelf al geplaatst**.
 
 ## 6. Online zetten (Claude, na jouw akkoord)
 
@@ -78,7 +79,14 @@ node bode/bode.mjs                     zet de liedjes en de bestaande video's in
 node bode/bode.mjs --online 02,03      video's die al geplaatst zijn (vraag Blessing welke)
 ```
 
-**Muziekaccounts (na stap 5).** `WOOPSOCIAL_API_KEY` en `WOOP_ACCOUNTS=tiktok:naam, instagram:naam, youtube:naam` in `bode/.env`. Controle: `node bode/bode.mjs --statistieken --vernieuw`.
+**Muziekaccounts (stap 5).** Blessing doet dit zelf met `Muziekaccounts koppelen.cmd` (`--koppel`): die zet `BUFFER_API_KEY` en `BUFFER_ACCOUNTS` in `bode/.env`. Controleren zonder de sleutel te zien:
+
+```
+node bode/bode.mjs --accounts          welke accounts gekoppeld zijn, en of de sleutel alles mag wat nodig is
+node bode/bode.mjs --statistieken --vernieuw
+```
+
+De lopende bode merkt zelf dat `.env` veranderd is en begint binnen vijf minuten opnieuw. Er is één sleutel per gratis account; een nieuwe maken betekent de oude vervangen.
 
 **Autostart (na akkoord).** Zelfde instellingen als de taak van de andere studio, in PowerShell:
 
@@ -101,7 +109,7 @@ hermes cron create "10 11 * * *" --no-agent --script viz-rapport-dag.py --delive
 hermes cron create "10 11 * * 1" --no-agent --script viz-rapport-week.py --deliver telegram --no-wrap-response --timezone Europe/Amsterdam --catch-up on --name viz-weekrapport
 ```
 
-De klussen start de bode zelf, elke minuut. Daar is geen Hermes-taak voor nodig. Een lopend gesprek met Hermes kent de nieuwe tekst pas na `/new`. **De rapporten (de laatste drie regels) zijn nog niet aangezet:** zonder stap 5 zijn er geen cijfers en zou er elke dag een leeg rapport komen.
+De klussen start de bode zelf, elke minuut. Daar is geen Hermes-taak voor nodig. Een lopend gesprek met Hermes kent de nieuwe tekst pas na `/new`. De rapporten blijven stil zolang er geen muziekaccounts gekoppeld zijn (stap 5).
 
 **Toegangsregels testen.** `supabase/proef-toegang.sql` speelt elke knop van de app na als Blessing, als vreemde en zonder inloggen, en draait daarna alles terug. Plakken in de SQL Editor en op Run klikken. De uitkomst staat in de foutmelding: `PROEF KLAAR goed=... fout=0` is goed. (Op 22 december 2026 geschreven maar nog niet uitgevoerd: Supabase vroeg om opnieuw in te loggen.)
 

@@ -1,4 +1,4 @@
-// Alles met ffmpeg: gegevens van een video, bekijkversie voor de app, omslag, en een versie voor Instagram.
+// Alles met ffmpeg: gegevens van een video, bekijkversie voor de app, omslag, en een lichtere versie om te posten.
 // De echte video's (100 tot 200 MB) blijven op de laptop; de studio krijgt een kleinere bekijkversie.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -65,12 +65,16 @@ export async function maakPreview(pad, uit, info, deel = 1) {
 
 export const maakPoster = (pad, uit, s) => ffmpeg(["-ss", String(Math.max(0, s)), "-i", pad, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "3", uit]);
 
-// Instagram neemt via WoopSocial hooguit 25 Mbit/s en 300 MB aan; de video's zitten daar meestal boven.
+// Instagram neemt hooguit 25 Mbit/s en 300 MB aan, met geluid tot 128 kbit/s; de video's zitten daar meestal boven.
+// Buffer neemt hooguit 1 GB per video aan ("groot"): dat raakt alleen de visualizers van een heel nummer.
 export const teZwaarVoorInstagram = (info) => info.mbit > 24 || info.grootte > 290e6;
-export async function maakInstagram(pad, uit, info) {
-  await ffmpeg(["-i", pad, "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-maxrate", "22M", "-bufsize", "22M", "-profile:v", "high",
+const LICHTER = { instagram: { mb: 285, mbit: 22, geluid: 128 }, groot: { mb: 950, mbit: 50, geluid: 320 } };
+export const postMbit = (doel, duur) => Math.min(LICHTER[doel].mbit, (LICHTER[doel].mb * 8) / duur - LICHTER[doel].geluid / 1000);
+export async function maakLichter(pad, uit, info, doel) {
+  const mbit = `${postMbit(doel, info.duur).toFixed(2)}M`;
+  await ffmpeg(["-i", pad, "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-maxrate", mbit, "-bufsize", mbit, "-profile:v", "high",
     "-pix_fmt", "yuv420p", "-g", String(info.fps * 2), "-flags", "+cgop", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-    "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", uit], 20);
+    "-c:a", "aac", "-b:a", `${LICHTER[doel].geluid}k`, "-ar", "48000", "-movflags", "+faststart", uit], 20);
   return uit;
 }
 

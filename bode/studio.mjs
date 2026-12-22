@@ -39,8 +39,8 @@ export function leesInstellingen() {
     telegramChat: env.TELEGRAM_CHAT_ID || null,
     vapidPubliek: env.VAPID_PUBLIEK || null,
     vapidPrive: env.VAPID_PRIVE || null,
-    woopSleutel: ingevuld(env.WOOPSOCIAL_API_KEY),
-    woopAccounts: leesAccounts(env.WOOP_ACCOUNTS),
+    bufferSleutel: ingevuld(env.BUFFER_API_KEY),
+    bufferAccounts: leesAccounts(env.BUFFER_ACCOUNTS),
   };
 }
 
@@ -49,7 +49,7 @@ export function leesAccounts(tekst) {
   const r = {};
   for (const deel of (tekst || "").split(",")) {
     const m = deel.trim().match(/^(tiktok|instagram|youtube)\s*:\s*@?(.+)$/i);
-    if (m && ingevuld(m[2])) r[m[1].toLowerCase()] = m[2].trim().toLowerCase();
+    if (m && ingevuld(m[2])) r[m[1].toLowerCase()] = m[2].trim();
   }
   return r;
 }
@@ -91,11 +91,6 @@ export function maakApi({ url, sleutel }) {
   }
   return { api, rest, haalBestand };
 }
-
-// Zoekt het account dat Blessing voor dit platform heeft ingesteld. Nooit "het eerste het beste":
-// in dezelfde WoopSocial kunnen ook accounts van iets anders staan.
-export const hoortBij = (account, platform, gewenst) =>
-  account.platform === platform.toUpperCase() && [account.username, account.externalAccountId, account.id].some((x) => String(x || "").trim().replace(/^@/, "").toLowerCase() === gewenst);
 
 // Kleine staatbestanden (json). Bestaat hij niet of is hij stuk, dan de beginstand.
 export function maakStaat(naam, begin = {}, droog = false) {

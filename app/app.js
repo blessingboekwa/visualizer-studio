@@ -53,6 +53,7 @@ let concepten = [];
 let nummers = [];
 let uploads = [];
 let kanPosten = []; // platforms waar de laptop naartoe kan posten
+let accountNaam = {}; // en op welk account dat is
 let uploadBezig = false;
 let aanvragen = [];
 let feedback = [];
@@ -170,7 +171,10 @@ async function laadLaptop() {
   else {
     const { data } = await sb.from("bode_status").select("laatst_gezien,platforms").maybeSingle();
     gezien = data && data.laatst_gezien;
-    kanPosten = (data && data.platforms) || [];
+    // De bode geeft ze door als "tiktok:naam".
+    const delen = ((data && data.platforms) || []).map((x) => x.split(/:(.*)/s));
+    kanPosten = delen.map(([w]) => w);
+    accountNaam = Object.fromEntries(delen);
   }
   if (!gezien) {
     p.hidden = true;
@@ -280,12 +284,13 @@ function planFormulier(v, klaar) {
   const mogelijk = PLATFORMS.filter(([w]) => kanPosten.includes(w) && (v.formaat !== "liggend" || w === "youtube"));
   if (!mogelijk.length) {
     return el("div", { class: "blok vast plan" }, el("strong", {}, "Inplannen kan nog niet"),
-      el("p", { class: "uitleg" }, kanPosten.length ? "Een liggende video past alleen op YouTube, en dat account is nog niet gekoppeld." : "Je muziekaccounts zijn nog niet gekoppeld, dus deze video plaats je zelf. Neem het echte bestand van je laptop, uit de map visualizer\\out\\videos, en niet de verkleinde versie hierboven. Tik daarna op \"Ik heb hem zelf al geplaatst\"."));
+      el("p", { class: "uitleg" }, kanPosten.length ? "Een liggende video past alleen op YouTube, en dat account is nog niet gekoppeld." : "Je muziekaccounts zijn nog niet gekoppeld. Dat doe je op je laptop: dubbelklik op Muziekaccounts koppelen, in de map Apps\\visualizer-studio. Tot die tijd plaats je de video zelf. Neem dan het echte bestand van je laptop, uit de map visualizer\\out\\videos, en niet de verkleinde versie hierboven. Tik daarna op \"Ik heb hem zelf al geplaatst\"."));
   }
   const tijdVeld = el("input", { id: "plantijd", type: "datetime-local", value: voorstelTijd(), required: true });
   const vinkjes = mogelijk.map(([w, t]) => {
     const vak = el("input", { type: "checkbox", value: w, checked: true, onchange: () => werkBij() });
-    return { w, vak, label: el("label", { class: "vink" }, vak, " ", t) };
+    const naam = accountNaam[w];
+    return { w, vak, label: el("label", { class: "vink" }, vak, el("span", {}, t, naam ? el("span", { class: "uitleg" }, w === "youtube" ? naam : `@${naam}`) : null)) };
   });
   const aan = (w) => vinkjes.some((x) => x.w === w && x.vak.checked);
   let modus = "direct";
@@ -295,7 +300,7 @@ function planFormulier(v, klaar) {
   const tikTok = el("fieldset", { class: "ttmodus" },
     el("legend", {}, "TikTok"),
     keuze("direct", "Direct openbaar", "op het gekozen moment, met caption"),
-    keuze("inbox", "Concept naar je inbox", "je plaatst hem zelf in TikTok en plakt de caption"));
+    keuze("inbox", "Zelf plaatsen", "je krijgt op dat moment een melding van de Buffer-app, bijvoorbeeld om er in TikTok een geluid bij te kiezen"));
   const ytTitel = el("input", { id: "yttitel", type: "text", maxlength: "100", value: v.youtube_titel || `${v.titel}${nummerNaam(v.nummer) ? ` | ${nummerNaam(v.nummer)}` : ""}`.slice(0, 100) });
   const youTube = el("div", { class: "plan-deel" }, el("label", { for: "yttitel", class: "label" }, "Titel op YouTube"), ytTitel);
   const werkBij = () => { tikTok.hidden = !aan("tiktok"); youTube.hidden = !aan("youtube"); };
@@ -313,6 +318,7 @@ function planFormulier(v, klaar) {
     if (!(tijd > new Date(Date.now() + 15 * 60000))) return (fout.textContent = "Kies een tijd die minstens een kwartier in de toekomst ligt.");
     if (!caption.value.trim()) return (fout.textContent = "De caption is leeg.");
     if (aan("youtube") && !ytTitel.value.trim()) return (fout.textContent = "Vul een titel voor YouTube in.");
+    if ((aan("tiktok") || aan("instagram")) && (caption.value.match(/#[^\s#]+/g) || []).length > 5) return (fout.textContent = "TikTok en Instagram staan hooguit 5 hashtags toe.");
     knop.disabled = true;
     try {
       await bewaar("inplanningen", "insert", {
@@ -345,9 +351,9 @@ function planBlok(v, i, klaar) {
     .map(([p, u]) => el("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, `Bekijk op ${platformNamen([p])}`));
   return el("div", { class: "blok vast plan" },
     el("strong", {}, `${PLAN_STATUS[i.status] || i.status}`),
-    el("span", {}, `${platformNamen(i.platforms)} · ${kort(i.tijd)}${i.platforms.includes("tiktok") ? ` · TikTok ${i.tiktok_modus === "inbox" ? "als concept" : "direct"}` : ""}`),
+    el("span", {}, `${platformNamen(i.platforms)} · ${kort(i.tijd)}${i.platforms.includes("tiktok") ? ` · TikTok ${i.tiktok_modus === "inbox" ? "plaats je zelf" : "direct"}` : ""}`),
     i.fout ? el("p", { class: "fout" }, i.fout) : null,
-    i.links?.tiktok === "inbox" ? el("p", { class: "uitleg" }, "TikTok: open je inbox, plak de caption en plaats hem.") : null,
+    i.links?.tiktok === "inbox" ? el("p", { class: "uitleg" }, "TikTok: tik op de melding van de Buffer-app, plak de caption en plaats hem.") : null,
     linkjes.length ? el("div", { class: "rij" }, linkjes) : null,
     el("button", { class: "knop rand smal", type: "button", onclick: () => kopieer(i.caption) }, "Kopieer caption"),
     kanAnnuleren ? el("button", { class: "knop rand rood smal", type: "button", onclick: async (e) => {
@@ -1017,8 +1023,8 @@ async function uitloggen() {
   inlogScherm();
 }
 
-// ---------- statistieken (TikTok, Instagram en YouTube, via WoopSocial) ----------
-// De bode haalt de cijfers elk uur op; WoopSocial ververst ze ongeveer één keer per dag.
+// ---------- statistieken (TikTok, Instagram en YouTube, via Buffer) ----------
+// De bode haalt de cijfers vier keer per dag op; Buffer telt één keer per dag en geeft geen volgers.
 const STAT_PLATFORM = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
 const STAT_PERIODES = [[7, "7 dagen"], [30, "30 dagen"], [0, "Alles"]];
 let statPeriode = 7;
@@ -1101,7 +1107,7 @@ function statTegels(st, { van, tot, dagen }) {
       el("span", { class: "tegel-kop" }, platformStip(pf), pfNaam(pf)),
       el("span", { class: "tegel-getal" }, getal(nu)),
       el("span", { class: "tegel-label" }, `weergaven${pct != null ? ` · ${pct >= 0 ? "+" : ""}${pct}% t.o.v. ervoor` : ""}`),
-      el("span", { class: "tegel-sub" }, `${getal(volgersNu)} ${volgersNu === 1 ? "volger" : "volgers"}${groei ? ` (${groei > 0 ? "+" : ""}${groei})` : ""}`),
+      volgersNu == null ? null : el("span", { class: "tegel-sub" }, `${getal(volgersNu)} ${volgersNu === 1 ? "volger" : "volgers"}${groei ? ` (${groei > 0 ? "+" : ""}${groei})` : ""}`),
       laatste && laatste < plusDagen(tot, -2) ? el("span", { class: "tegel-sub" }, `Accountcijfers t/m ${korteDag(laatste)}`) : null);
   }));
 }
@@ -1246,7 +1252,7 @@ async function statistiekScherm(actueel) {
   const terug = el("a", { class: "terug", href: "#/" }, "‹ Start");
   if (!st || (!st.acc.length && !st.posts.length)) {
     return toon(terug, el("h1", {}, "Statistieken"),
-      el("p", { class: "leeg" }, st?.status?.fout ? `Ophalen lukte niet: ${st.status.fout}` : kanPosten.length ? "Nog geen cijfers. De laptop haalt ze elk uur op zodra er iets geplaatst is." : "Nog geen cijfers. Je muziekaccounts zijn nog niet gekoppeld."));
+      el("p", { class: "leeg" }, st?.status?.fout ? `Ophalen lukte niet: ${st.status.fout}` : kanPosten.length ? "Nog geen cijfers. Ze komen ongeveer een dag nadat er iets geplaatst is." : "Nog geen cijfers. Je muziekaccounts zijn nog niet gekoppeld."));
   }
   const bereik = statBereik(st);
   const tabs = el("div", { class: "tabs", role: "group", "aria-label": "Periode" }, STAT_PERIODES.map(([d, t]) =>
@@ -1260,7 +1266,7 @@ async function statistiekScherm(actueel) {
       statTop(st, bereik),
       statSoort(st, bereik),
       statVergelijk(st, bereik)),
-    el("p", { class: "uitleg" }, s ? `Opgehaald ${datum(s.opgehaald)}. WoopSocial ververst de cijfers ongeveer één keer per dag.` : "Nog niet opgehaald."),
+    el("p", { class: "uitleg" }, s ? `Opgehaald ${datum(s.opgehaald)}. Buffer telt de cijfers één keer per dag.` : "Nog niet opgehaald."),
     s?.fout ? el("p", { class: "fout" }, `Laatste keer ophalen lukte niet: ${s.fout}`) : null,
     demo ? el("p", { class: "uitleg" }, "Voorbeeldweergave met verzonnen cijfers.") : null);
 }

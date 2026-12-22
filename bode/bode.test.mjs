@@ -26,7 +26,7 @@ before(async () => {
 });
 after(() => rmSync(VOORRAAD, { recursive: true, force: true }));
 
-async function opzet(t, { nummers = true } = {}) {
+async function opzet(t, { nummers = true, buffer = false } = {}) {
   const nep = await startNep(), m = mkdtempSync(join(tmpdir(), "bode-test-")), project = join(m, "project"), out = join(project, "out");
   t.after(() => { nep.stop(); rmSync(m, { recursive: true, force: true, maxRetries: 5 }); });
   for (const d of ["audio", "videos", "themes", "out/videos", "out/rapporten"]) mkdirSync(join(project, d), { recursive: true });
@@ -35,9 +35,12 @@ async function opzet(t, { nummers = true } = {}) {
     copyFileSync(v("lied.wav"), join(project, "audio", "Kerst.wav"));
     writeFileSync(join(project, "audio", "nummers.json"), JSON.stringify({ uitleg: "blijft staan", nummers: [{ id: "kerst", titel: "Kerst", bestand: "Kerst.wav", let_op: "intro heel laten" }], negeren: [] }));
   }
-  writeFileSync(join(m, ".env"), `SUPABASE_URL=${nep.url}\nSUPABASE_GEHEIME_SLEUTEL=${SLEUTEL}\nVIDEOS_MAP=${out}\nPROJECT_MAP=${project}\n`);
-  const env = { ...process.env, STUDIO_ENV: join(m, ".env"), STUDIO_STAATMAP: join(m, "staat") };
-  const bode = (...args) => new Promise((ok) => execFile(process.execPath, [BODE, ...args], { env, encoding: "utf8", timeout: 60000 }, (err, uit, fouten) => ok({ code: err ? err.code ?? 1 : 0, uit: uit + fouten })));
+  writeFileSync(join(m, ".env"), `SUPABASE_URL=${nep.url}\nSUPABASE_GEHEIME_SLEUTEL=${SLEUTEL}\nVIDEOS_MAP=${out}\nPROJECT_MAP=${project}\n${buffer === true ? "BUFFER_API_KEY=proef\n" : ""}`);
+  const env = { ...process.env, STUDIO_ENV: join(m, ".env"), STUDIO_STAATMAP: join(m, "staat"), ...(buffer ? { NEP_BUFFER: join(m, "buffer.json"), NODE_OPTIONS: `--import ${new URL("./test/nep-buffer.mjs", import.meta.url)}` } : {}) };
+  const bode = (...args) => new Promise((ok) => {
+    const invoer = typeof args.at(-1) === "object" ? args.pop().invoer : "";
+    execFile(process.execPath, [BODE, ...args], { env, encoding: "utf8", timeout: 60000 }, (err, uit, fouten) => ok({ code: err ? err.code ?? 1 : 0, uit: uit + fouten })).stdin.end(invoer);
+  });
   // Een video neerzetten die al even op de laptop staat.
   const zet = (bron, naam) => { const p = join(out, "videos", naam); copyFileSync(v(bron), p); const toen = new Date(Date.now() - 3600e3 + Math.random() * 1000); utimesSync(p, toen, toen); };
   return { nep, m, project, out, bode, zet, staat: (n) => JSON.parse(readFileSync(join(m, "staat", n), "utf8")), video: (nr) => nep.db.videos.find((x) => x.nr === nr), uploads: () => nep.verzoeken.filter((x) => x.startsWith("POST /storage/v1/object/videos/")) };
@@ -155,6 +158,21 @@ describe("bode", { concurrency: 3 }, () => {
     await o.bode("--online", "11"); assert.equal(o.video("11").status, "online");
   });
 
+  test("muziekaccounts: eerst laten zien, en pas na vastleggen kan er gepost worden", async (t) => {
+    const o = await opzet(t, { buffer: true }), env = () => readFileSync(join(o.m, ".env"), "utf8"), voor = env();
+    let r = await o.bode("--accounts"); assert.match(r.uit, /TikTok: MijnMuziek \(nog niet ingesteld\)/); assert.match(r.uit, /mag alles wat nodig is/); assert.equal(env(), voor);
+    await o.bode(); assert.deepEqual(o.nep.db.bode_status[0].platforms, []);
+    r = await o.bode("--accounts", "vast"); assert.match(r.uit, /Vastgelegd/); assert.equal(env(), `${voor}BUFFER_ACCOUNTS=tiktok:MijnMuziek, instagram:mijnmuziek, youtube:Mijn Muziek\n`);
+    await o.bode(); assert.deepEqual(o.nep.db.bode_status[0].platforms, ["tiktok:MijnMuziek", "instagram:mijnmuziek", "youtube:Mijn Muziek"]);
+  });
+  test("koppelen: verkeerde sleutel, nee, en dan ja; de sleutel komt nergens in beeld", async (t) => {
+    const o = await opzet(t, { buffer: "leeg" }), env = () => readFileSync(join(o.m, ".env"), "utf8"), voor = env();
+    let r = await o.bode("--koppel", { invoer: "verkeerd\n" }); assert.equal(r.code, 1); assert.match(r.uit, /de sleutel werkt niet/); assert.equal(env(), voor);
+    r = await o.bode("--koppel", { invoer: "verkeerd\nproef\nnee\n\nmisschien\nJa\n" }); assert.equal(r.code, 0, r.uit);
+    assert.match(r.uit, /TikTok: MijnMuziek\nInstagram: mijnmuziek\nYouTube: Mijn Muziek/); assert.match(r.uit, /Haal het verkeerde account weg/); assert.match(r.uit, /Klaar\./);
+    assert.doesNotMatch(r.uit, /proef|verkeerd\n/); assert.match(r.uit, /Sleutel: \*{8}\n/);
+    assert.equal(env(), `${voor}BUFFER_API_KEY=proef\nBUFFER_ACCOUNTS=tiktok:MijnMuziek, instagram:mijnmuziek, youtube:Mijn Muziek\n`);
+  });
   test("geen internet: nette foutcode en niets kwijt", async (t) => {
     const o = await opzet(t);
     o.nep.zetUit(true); let r = await o.bode(); assert.equal(r.code, 1); assert.match(r.uit, /Geen verbinding/); assert.equal(r.uit.trim().split("\n").length, 1);

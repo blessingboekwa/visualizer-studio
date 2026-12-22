@@ -127,7 +127,7 @@ create table if not exists public.feedback (
 );
 
 -- Posten --------------------------------------------------------------------
--- Blessing plant een goedgekeurde video in; de bode zet hem in WoopSocial, en die plaatst hem op tijd.
+-- Blessing plant een goedgekeurde video in; de bode zet hem in Buffer, en dat plaatst hem op tijd.
 --   nieuw -> bezig (de bode uploadt) -> ingepland -> geplaatst of mislukt
 --   annuleren (Blessing wil hem niet meer) -> geannuleerd
 create table if not exists public.inplanningen (
@@ -142,7 +142,7 @@ create table if not exists public.inplanningen (
   youtube_titel text check (youtube_titel is null or char_length(youtube_titel) between 1 and 100),
   status text not null default 'nieuw'
     check (status in ('nieuw', 'bezig', 'ingepland', 'annuleren', 'geannuleerd', 'geplaatst', 'mislukt')),
-  woop_post_id text,
+  woop_post_id text,                   -- de posts in Buffer: "tiktok:ID instagram:ID youtube:ID" (naam komt van de andere studio)
   links jsonb not null default '{}'::jsonb,
   fout text,
   gemaakt timestamptz not null default now(),
@@ -174,7 +174,7 @@ create table if not exists public.bode_status (
   platforms text[] not null default '{}'  -- waar de laptop naartoe kan posten (leeg = nog niets gekoppeld)
 );
 
--- Statistieken (de bode haalt ze elk uur op bij WoopSocial) ------------------------
+-- Statistieken (de bode haalt ze vier keer per dag op bij Buffer) --------------------
 create table if not exists public.stat_accounts (
   platform text not null check (platform ~ '^[a-z]{2,20}$'),
   dag date not null,
@@ -188,7 +188,7 @@ create table if not exists public.stat_accounts (
   primary key (platform, dag)
 );
 create table if not exists public.stat_posts (
-  id text primary key,                 -- socialAccountPostId van WoopSocial
+  id text primary key,                 -- id van de post in Buffer
   post_id text not null,               -- dezelfde post op meerdere platforms deelt deze
   platform text not null check (platform ~ '^[a-z]{2,20}$'),
   video_nr text,
@@ -201,7 +201,7 @@ create table if not exists public.stat_posts (
   reacties integer,
   shares integer,
   saves integer,
-  gemeten timestamptz,                 -- wanneer WoopSocial de cijfers verzamelde
+  gemeten timestamptz,                 -- wanneer Buffer de cijfers verzamelde
   opgehaald timestamptz not null default now()
 );
 create index if not exists stat_posts_geplaatst on public.stat_posts (geplaatst desc);

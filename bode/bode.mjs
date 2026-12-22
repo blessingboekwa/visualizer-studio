@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // De bode: houdt de laptop en de studio gelijk, plant goedgekeurde video's in en start de klusjesman.
-// Maakt alleen verbinding naar buiten (Supabase, WoopSocial); er wordt niets opengezet.
+// Maakt alleen verbinding naar buiten (Supabase, Buffer); er wordt niets opengezet.
 //
 //   node bode.mjs              één keer bijwerken
 //   node bode.mjs --blijf      blijven draaien, elke minuut bijwerken
@@ -17,6 +17,9 @@
 //                              cijfers van TikTok, Instagram en YouTube; --vernieuw haalt eerst op
 //   node bode.mjs --rapport dag|week [--vernieuw]
 //                              dagrapport (gisteren geplaatst) of weekrapport (voor Telegram)
+//   node bode.mjs --koppel           sleutel van Buffer invoeren en de muziekaccounts bevestigen (dubbelklik: Muziekaccounts koppelen.cmd)
+//   node bode.mjs --accounts [vast]  welke accounts in Buffer gekoppeld zijn, en of de sleutel alles mag wat nodig is;
+//                                    "vast" legt ze vast als de accounts waarop gepost mag worden
 //   node bode.mjs --opruimen         ruim oude bekijkversies in de opslag op (gebeurt ook elke dag vanzelf)
 //   node bode.mjs --telegram-koppel  zoek je chat-id na /start aan je bot
 //   node bode.mjs --test-melding     stuur één testmelding (app, anders Telegram)
@@ -24,10 +27,12 @@
 //
 // Instellingen in bode/.env (zie .env.voorbeeld). De geheime sleutel komt nooit in de app, in git of in het logboek.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { maakBackup } from "./backup.mjs";
 import { maakBijwerker } from "./bijwerken.mjs";
+import { NAAM, hoortBij, maakBuffer } from "./buffer.mjs";
+import { kanaalRegel, kiesAccounts, koppelAccounts } from "./koppelen.mjs";
 import { maakMelder, maakVapidSleutels } from "./melden.mjs";
 import { leesNummers, voegNummerToe } from "./nummers.mjs";
 import { maakOpruimer } from "./opslag.mjs";
@@ -38,8 +43,8 @@ import { ENVPAD, HIER, LOCK, POORT, SOORTEN, STAATMAP, klok, leesInstellingen, m
 
 const VERSIE = "1";
 const ELKE = 60 * 1000; // elke minuut: snel reageren, kost bijna niets
-const STAT_ELKE = 60 * 60 * 1000; // statistieken elk uur (WoopSocial ververst ongeveer één keer per dag)
-const DAG = 24 * 60 * 60 * 1000;
+const UUR = 60 * 60 * 1000;
+const DAG = 24 * UUR;
 
 const args = process.argv.slice(2);
 const heeft = (vlag) => args.includes(vlag);
@@ -61,12 +66,13 @@ const werk = maakBijwerker({ cfg, api, rest, haalBestand, log, meld, droog, medi
 const planRonde = maakPoster({ cfg, rest, log, meld, droog });
 const stats = maakStatistieken({ cfg, rest, log, droog });
 const ruimOp = maakOpruimer({ cfg, api, rest, log, droog });
+const gekoppeld = cfg.bufferSleutel ? Object.entries(cfg.bufferAccounts) : []; // [platform, naam]
 
 // ---------- elke minuut ----------
-// Elk uur de statistieken ophalen. Mislukt het, dan over een kwartier opnieuw.
+// Vier keer per dag de statistieken ophalen (Buffer telt één keer per dag). Mislukt het, dan over een uur opnieuw.
 async function statRonde(staat) {
-  if (!cfg.woopSleutel || !Object.keys(cfg.woopAccounts).length) return;
-  if (Date.now() - (staat.statPoging || 0) < (staat.statFout ? 15 * 60 * 1000 : STAT_ELKE)) return;
+  if (!gekoppeld.length) return;
+  if (Date.now() - (staat.statPoging || 0) < (staat.statFout ? UUR : 6 * UUR)) return;
   staat.statPoging = Date.now();
   try {
     await stats.haalOp();
@@ -91,7 +97,7 @@ async function ronde() {
   const staat = STAAT.lees();
   try {
     const { gemeld } = staat;
-    if (!droog) await rest("bode_status", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ id: 1, laatst_gezien: new Date().toISOString(), versie: VERSIE, platforms: cfg.woopSleutel ? Object.keys(cfg.woopAccounts) : [] }) });
+    if (!droog) await rest("bode_status", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ id: 1, laatst_gezien: new Date().toISOString(), versie: VERSIE, platforms: gekoppeld.map((x) => x.join(":")) }) });
     if (offline) { log("De verbinding is terug."); offline = false; }
     // Eerst wat snel moet; daarna het zware werk. Gaat er één ding mis, dan gaat de rest gewoon door.
     for (const [naam, doe] of [
@@ -210,6 +216,12 @@ async function markeerOnline() {
 }
 
 // ---------- eenmalig instellen ----------
+// Zet één regel in .env, zonder de rest te veranderen of te tonen.
+function zetInEnv(naam, inhoud) {
+  const env = readFileSync(ENVPAD, "utf8"), regel = new RegExp(`^${naam}=.*$`, "m");
+  writeFileSync(ENVPAD, regel.test(env) ? env.replace(regel, () => `${naam}=${inhoud}`) : `${env.trimEnd()}\n${naam}=${inhoud}\n`);
+}
+
 // Na /start aan je bot: chat-id opzoeken en in .env zetten (zonder de token te tonen).
 async function koppelTelegram() {
   if (!cfg.telegramToken) stop("TELEGRAM_TOKEN ontbreekt in bode/.env.");
@@ -217,9 +229,7 @@ async function koppelTelegram() {
   if (!data.ok) stop("Telegram gaf een fout. Klopt de token?");
   const chats = [...new Map(data.result.map((u) => u.message?.chat).filter((c) => c && c.type === "private").map((c) => [c.id, c])).values()];
   if (chats.length !== 1) stop(chats.length ? `Meer dan één chat gevonden (${chats.length}); stuur /start alleen vanaf je eigen account.` : "Geen chat gevonden. Stuur eerst /start aan je bot in Telegram.");
-  let env = readFileSync(ENVPAD, "utf8");
-  env = /^TELEGRAM_CHAT_ID=.*$/m.test(env) ? env.replace(/^TELEGRAM_CHAT_ID=.*$/m, `TELEGRAM_CHAT_ID=${chats[0].id}`) : env.replace(/\s*$/, `\nTELEGRAM_CHAT_ID=${chats[0].id}\n`);
-  writeFileSync(ENVPAD, env);
+  zetInEnv("TELEGRAM_CHAT_ID", chats[0].id);
   console.log(`Gekoppeld aan de chat van ${chats[0].first_name || "jou"}.`);
 }
 
@@ -237,7 +247,7 @@ function maakPushSleutels() {
 async function toonStatistieken() {
   const rapport = heeft("--rapport") ? waarde("--rapport") : null;
   if (rapport !== null && !["dag", "week"].includes(rapport)) stop("Gebruik: --rapport dag of --rapport week");
-  if (!cfg.woopSleutel || !Object.keys(cfg.woopAccounts).length) return console.log("Er zijn nog geen cijfers: de muziekaccounts zijn nog niet gekoppeld aan WoopSocial.");
+  if (!gekoppeld.length) return console.log("Er zijn nog geen cijfers: de muziekaccounts zijn nog niet gekoppeld in Buffer.");
   if (heeft("--vernieuw")) {
     try { await stats.haalOp(); } catch (err) {
       log(`Statistieken: ${err.message}`);
@@ -248,10 +258,26 @@ async function toonStatistieken() {
   console.log(rapport === "dag" ? await stats.dagrapport() : rapport === "week" ? await stats.weekrapport() : await stats.overzicht(periode));
 }
 
+// Wat er in Buffer gekoppeld is, en welke daarvan zijn ingesteld (alleen daar post de bode op).
+// Vastleggen gebeurt pas nadat Blessing de namen heeft gezien.
+async function toonAccounts() {
+  if (!cfg.bufferSleutel) stop("Er is nog geen Buffer-sleutel. Dubbelklik op \"Muziekaccounts koppelen\" in de map visualizer-studio.");
+  const { kanalen, mist } = await maakBuffer({ sleutel: cfg.bufferSleutel }).controle();
+  for (const k of kanalen) console.log(`${kanaalRegel(k)} (${gekoppeld.some(([p, n]) => hoortBij(k, p, n)) ? "ingesteld" : "nog niet ingesteld"})`);
+  if (!kanalen.length) console.log("Er is nog geen account gekoppeld in Buffer.");
+  for (const [p, n] of gekoppeld) if (!kanalen.some((k) => hoortBij(k, p, n))) console.log(`Ingesteld maar niet gevonden: ${NAAM[p]} "${n}".`);
+  if (waarde("--accounts") === "vast") {
+    zetInEnv("BUFFER_ACCOUNTS", kiesAccounts(kanalen));
+    console.log("Vastgelegd. Binnen vijf minuten kun je in de app op deze accounts inplannen.");
+  }
+  console.log(mist.length ? `De sleutel mag niet alles:\n- ${mist.join("\n- ")}` : kanalen.length ? "De sleutel mag alles wat nodig is." : "");
+}
+
 // ---------- starten ----------
 const OPDRACHTEN = {
   "--online": markeerOnline, "--werk": toonWerk, "--overzicht": toonOverzicht, "--nummers": toonNummers, "--aanvraag": maakAanvraag, "--audio": voegAudioToe,
-  "--telegram-koppel": koppelTelegram, "--push-sleutels": maakPushSleutels, "--statistieken": toonStatistieken, "--rapport": toonStatistieken,
+  "--telegram-koppel": koppelTelegram, "--push-sleutels": maakPushSleutels, "--statistieken": toonStatistieken, "--rapport": toonStatistieken, "--accounts": toonAccounts,
+  "--koppel": () => koppelAccounts({ sleutel: cfg.bufferSleutel, zetInEnv }),
   "--opruimen": async () => { const r = await ruimOp(); console.log(`In gebruik: ${r.mb} MB van ongeveer 1000 MB.`); },
   "--test-melding": async () => console.log((await meld({ titel: "Test vanuit de visualizer studio", tekst: "Meldingen werken." })) ? "Testmelding verstuurd." : "Niet verstuurd."),
 };
@@ -276,8 +302,11 @@ else {
   log("De bode draait. Elke minuut kijkt hij of er iets nieuws is.");
   // Eén keer per dag een back-up van het visualizer-project naar GitHub (zie backup.mjs).
   const backup = maakBackup({ project: cfg.project, map: STAATMAP, lock: LOCK, log, meld });
+  const envTijd = () => { try { return statSync(ENVPAD).mtimeMs; } catch { return 0; } }, begonnen = envTijd();
   const elkeKeer = async () => {
     if (bezig) return;
+    // Een nieuwe sleutel of een nieuw account? Dan stoppen: de Taakplanner start hem binnen vijf minuten opnieuw.
+    if (envTijd() !== begonnen) { log("De instellingen zijn veranderd; ik begin zo opnieuw."); process.exit(0); }
     await ronde();
     if (!droog) await backup().catch((err) => log(`Back-up: ${err.message}`));
     startKlus();

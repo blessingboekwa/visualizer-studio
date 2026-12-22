@@ -1,6 +1,6 @@
 # Hermes-taak (zonder AI): dagrapport met de statistieken van de visualizers (TikTok, Instagram, YouTube).
-# Haalt eerst de nieuwste cijfers op bij WoopSocial (alleen lezen) en drukt het rapport af;
-# Hermes stuurt die uitvoer naar Telegram. Er wordt nooit iets gepost of gewijzigd.
+# Haalt eerst de nieuwste cijfers op bij Buffer (alleen lezen) en drukt het rapport af;
+# Hermes stuurt die uitvoer naar Telegram, en niets als er niets is. Er wordt nooit iets gepost of gewijzigd.
 import subprocess, sys
 sys.stdout.reconfigure(encoding="utf-8")  # Nederlandse tekens goed naar Telegram
 NODE = r"C:\Program Files\nodejs\node.exe"
@@ -14,5 +14,8 @@ except Exception as e:
     sys.exit(1)
 # Alleen het rapport doorsturen, niet de logregels van het ophalen.
 regels = [l for l in r.stdout.splitlines() if not l[:4].isdigit()]
-print("\n".join(regels).strip() or f"Dagrapport van de visualizers maken lukte niet: {r.stderr.strip()[-300:]}")
+rapport = "\n".join(regels).strip()
+if rapport.startswith("Er zijn nog geen cijfers"):  # nog geen accounts gekoppeld: dan geen bericht
+    sys.exit(0)
+print(rapport or f"Dagrapport van de visualizers maken lukte niet: {r.stderr.strip()[-300:]}")
 sys.exit(0 if r.returncode == 0 else 1)
