@@ -101,7 +101,7 @@ hermes cron create "10 11 * * *" --no-agent --script viz-rapport-dag.py --delive
 hermes cron create "10 11 * * 1" --no-agent --script viz-rapport-week.py --deliver telegram --no-wrap-response --timezone Europe/Amsterdam --catch-up on --name viz-weekrapport
 ```
 
-De klussen start de bode zelf, elke minuut. Daar is geen Hermes-taak voor nodig. **De rapporten (de laatste drie regels) zijn nog niet aangezet:** zonder stap 5 zijn er geen cijfers en zou er elke dag een leeg rapport komen.
+De klussen start de bode zelf, elke minuut. Daar is geen Hermes-taak voor nodig. Een lopend gesprek met Hermes kent de nieuwe tekst pas na `/new`. **De rapporten (de laatste drie regels) zijn nog niet aangezet:** zonder stap 5 zijn er geen cijfers en zou er elke dag een leeg rapport komen.
 
 **Toegangsregels testen.** `supabase/proef-toegang.sql` speelt elke knop van de app na als Blessing, als vreemde en zonder inloggen, en draait daarna alles terug. Plakken in de SQL Editor en op Run klikken. De uitkomst staat in de foutmelding: `PROEF KLAAR goed=... fout=0` is goed. (Op 22 december 2026 geschreven maar nog niet uitgevoerd: Supabase vroeg om opnieuw in te loggen.)
 
