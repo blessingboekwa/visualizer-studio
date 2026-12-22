@@ -213,7 +213,7 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
       const r = d.acc.find((a) => a.platform === pf && a.dag === gisteren);
       return r && r.weergaven != null ? `${NAAM[pf] || pf} ${getal(r.weergaven)}` : null;
     }).filter(Boolean);
-    if (gist.length) regels.push(`Alle video's samen gisteren: ${gist.join(", ")} weergaven.`);
+    if (gist.length && gisteren > METEN_VANAF) regels.push(`Alle video's samen gisteren: ${gist.join(", ")} weergaven.`);
     regels.push(voet(d.status));
     return regels.join("\n");
   }
