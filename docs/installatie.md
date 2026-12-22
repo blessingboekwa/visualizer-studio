@@ -2,7 +2,7 @@
 
 Bij elke stap staat wie hem doet. Geheimen (wachtwoorden, geheime sleutels) deel je nooit in een chat en ze komen nooit in git. Reken voor jouw deel op ongeveer een half uur.
 
-> **Stand op 22 december 2026.** Klaar: stap 1 tot en met 4 en stap 6 (eigen gratis organisatie "Muziekvisualizers", project `visualizer-studio`, database, account, sleutel, app online), de Windows-taak, de Hermes-instructies en de back-up. Nog te doen door Blessing: de muziekaccounts koppelen in Buffer (5) en de app op de iPhone (7). Zonder stap 5 werkt alles behalve inplannen en cijfers.
+> **Stand op 22 december 2026.** Klaar: stap 1 tot en met 6 (eigen gratis organisatie "Muziekvisualizers", project `visualizer-studio`, database, account, sleutel, app online), de Windows-taak, de Hermes-instructies en de back-up. Nog te doen door Blessing: de app op de iPhone (7).
 
 ## 1. Supabase-project (jij)
 
