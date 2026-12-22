@@ -1,0 +1,17 @@
+.env
+*.env
+!.env.voorbeeld
+node_modules/
+__pycache__/
+# muziek en video's horen niet in deze (openbare) repo
+*.mp4
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.aif
+*.aiff
+# staat en logboek van de bode
+bode/*staat.json
+bode/log/
+bode/klus.lock

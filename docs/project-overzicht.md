@@ -1,0 +1,54 @@
+# Visualizer studio: overzicht voor Claude chat
+
+Bijgewerkt: 22 december 2026. Zet dit bestand in het project in Claude chat en vervang het als de app verandert.
+
+## Wat het is
+
+Een kleine web-app (PWA) waarmee Blessing korte muziekvideo's (visualizers) voor TikTok, Instagram en YouTube aanvraagt, bekijkt, goedkeurt, van feedback voorziet en inplant. Op de iPhone en op de laptop: https://blessingboekwa.github.io/visualizer-studio/
+
+Werkwijze: Blessing vraagt een video aan bij een liedje, Claude schrijft een concept, Blessing keurt het goed, de laptop bouwt en rendert de video, Blessing geeft feedback of keurt goed en plant hem in.
+
+Het is afgeleid van de Jij regelt 't studio, maar staat er helemaal los van: eigen database, sleutels, accounts, poort en taken.
+
+## Onderdelen
+
+| Onderdeel | Waar | Wat |
+| --- | --- | --- |
+| App | `app/` (gewone HTML, CSS, JS) | De studio. Elke push naar `main` die `app/` raakt, zet hem online via GitHub Pages. |
+| Database | Supabase (project visualizer-studio) | Alles staat in `supabase/schema.sql`. |
+| Bode | `bode/bode.mjs`, elke minuut op de laptop | Zet video's en liedjes in de studio, pakt aanvragen, feedback en uploads op, stuurt meldingen, post, haalt cijfers op, ruimt op en start de klusjesman. |
+| Klusjesman | `bode/klus.mjs` + `bode/maken.mjs` | Maakt concepten en video's en verwerkt feedback. Eén klus tegelijk. |
+| Posten | `bode/posten.mjs` | Zet ingeplande video's in WoopSocial, dat ze plaatst. |
+| Videoproject | `C:\Users\b.boekwa\visualizer` | Muziek (`audio/`), scènes (`themes/`), recepten (`videos/`) en de renderer (`tools/studio_render.py`). Eigen CLAUDE.md. |
+| Hermes | `hermes/` | Geeft overzichten en rapporten, neemt aanvragen en liedjes aan in Telegram. |
+
+## Schermen in de app
+
+- **Start:** *Wacht op jou*, *Feedback gegeven*, *Aangevraagd* (met voortgang), *Ingepland*, *Goedgekeurd*, *Online*.
+- **Nieuwe video:** idee, liedje, soort (verhaal, sfeer, aankondiging, anders), gewenste datum, toelichting.
+- **Concept:** idee, stuk van het nummer, wat je ziet, tekst in beeld, caption. Goedkeuren, aanpassen of afwijzen met reden.
+- **Video:** afspelen, goedkeuren, feedback op een tijdstip of op de caption, voorrang, inplannen, "Ik heb hem zelf al geplaatst".
+- **Liedjes:** de lijst, en een liedje uploaden (tot 50 MB) als nieuw liedje of als nieuwe versie van een bestaand liedje.
+- **Cijfers:** 7 dagen, 30 dagen of alles; per platform, per dag, top video's, per soort.
+
+## Goed om te weten
+
+- **Bekijkversie en echt bestand.** De echte video's zijn 60 MB of meer; de studio laat een verkleinde versie zien. Gepost wordt het echte bestand van de laptop, en alleen als dat precies de goedgekeurde versie is.
+- **Liedjes.** Toevoegen kan in de app (tot 50 MB), via Hermes in Telegram (tot 20 MB) of door een bestand in `visualizer\audio` te zetten (geen limiet). De video krijgt het geluid van dat bestand, dus liever wav of flac dan mp3. Een nieuwe versie wordt gebruikt voor nieuwe video's; bestaande video's houden de oude.
+- **Feedback is het akkoord.** Feedback op alleen tekst in beeld is in ongeveer een minuut klaar; feedback op het beeld vraagt een nieuwe render.
+- **Alleen korte video's gaan automatisch** (8 tot 60 seconden). Een visualizer van een heel nummer maak je met Claude Code in `C:\Users\b.boekwa\visualizer`.
+- **Eén zware render tegelijk.** Is de andere studio bezig, dan wacht deze.
+- Lukt een aanvraag twee keer niet, dan stopt hij en verschijnt de knop "Probeer opnieuw". Bij een bereikte Claude-limiet wacht hij een uur.
+
+## Regels die blijven gelden
+
+- Posten, inplannen of verwijderen op sociale accounts alleen met Blessings uitdrukkelijke akkoord per post.
+- Geen geheimen (`bode/.env`, sleutels) tonen, kopiëren of in chat zetten.
+- Geen reacties of DM's beantwoorden. Video's die online staan, blijven zoals ze zijn.
+- Nooit pushen of mergen zonder akkoord.
+
+## Werkwijze voor wijzigingen
+
+- Tests: zie `CLAUDE.md`. Lokaal bekijken met een nagemaakte database: `node bode/test/nep-supabase.mjs` en open `http://localhost:8787` (wachtwoord `test`).
+- Na elke app-wijziging het nummer in `app/sw.js` ophogen (nu `viz-studio-v1`).
+- Database-wijzigingen: aanpassen in `supabase/schema.sql` én als losse `alter table` draaien in de SQL Editor.
