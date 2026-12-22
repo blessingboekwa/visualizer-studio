@@ -148,6 +148,11 @@ a.knop { text-decoration: none; }
 .start-knoppen { max-width: 520px; gap: 10px; margin-bottom: 18px; }
 .start-knoppen .aanvraag-knop { margin-bottom: 0; }
 .start-knoppen .knop.rand { flex: 0 0 auto; width: auto; padding: 0 16px; }
+@media (max-width: 559px) {
+  .start-knoppen { flex-wrap: wrap; max-width: none; }
+  .start-knoppen .aanvraag-knop { flex: 1 0 100%; }
+  .start-knoppen .knop.rand { flex: 1 1 auto; padding: 0 8px; font-size: 15px; }
+}
 .stat-kop { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .stat-kop .tabs { max-width: 420px; width: 100%; }
 .stat-kop .tab { white-space: nowrap; padding: 0 12px; }
@@ -209,6 +214,16 @@ a.top-link .top-titel { text-decoration: underline; text-decoration-color: var(-
 /* avondrapport */
 .rapport { display: flex; flex-direction: column; gap: 8px; background: var(--card); border-radius: 18px; padding: 14px 16px; margin-bottom: 16px; color: inherit; text-decoration: none; }
 .rapport .groot-getal { font-size: 40px; margin: 0; }
+.rap-kop { margin-bottom: 12px; }
+.rap-balk { background: var(--card); border-radius: 14px; margin-bottom: 14px; }
+.rap-balk summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; list-style: none; font-size: 14px; border-radius: 14px; }
+.rap-balk summary::-webkit-details-marker { display: none; }
+.rap-balk summary::after { content: ""; width: 7px; height: 7px; margin: -4px 3px 0 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); flex-shrink: 0; }
+.rap-balk[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
+.rap-titel { font-weight: 700; white-space: nowrap; }
+.rap-nieuw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--merk); margin-left: 7px; vertical-align: middle; }
+.rap-kort { margin-left: auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rap-in { display: flex; flex-direction: column; gap: 8px; padding: 4px 14px 14px; font-size: 14px; }
 .rap-platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
 .rap-platforms > div { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
 .rap-regel { display: grid; grid-template-columns: 24px 1fr; gap: 6px; margin: 0; line-height: 1.35; }
