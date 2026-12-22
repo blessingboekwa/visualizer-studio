@@ -14,7 +14,7 @@ import { kiesNummer, leesNummers, nummerVan } from "./nummers.mjs";
 import { draaiProces } from "./processen.mjs";
 import { bouwPrompt, conceptPrompt, feedbackPrompt, foutPrompt, kijkPrompt } from "./prompts.mjs";
 import { HIER, SOORTEN, klok, veiligeTitel } from "./studio.mjs";
-import { fase, leesWerkwijze, overNummer, vandaagNL } from "./weten.mjs";
+import { fase, leesLessen, leesWerkwijze, overNummer, vandaagNL } from "./weten.mjs";
 
 export const MAP_PATROON = /^\d{2,3}-[a-z0-9-]{2,60}$/;
 const MAX_RONDES = 6; // bouwen, en daarna hooguit vijf keer verbeteren
@@ -249,7 +249,7 @@ export function maakMaker({ PROJECT, UIT, log, claude, droog, anderSlot = ANDER_
     const muziek = await muziekKaart(nummer);
     const overzicht = readFileSync(join(PROJECT, "videos", "OVERZICHT.md"), "utf8").replace(/^# .*\n/, "");
     const vandaag = vandaagNL(), dag = aanvraag.postdatum > vandaag ? aanvraag.postdatum : vandaag;
-    const vraag = conceptPrompt({ aanvraag, nr, nummer, over: overNummer(PROJECT, nummer, dag), muziek, overzicht, werkwijze: leesWerkwijze(PROJECT), lopend, afwijzing, plaatjes: plaatjes(nr), vandaag, dag });
+    const vraag = conceptPrompt({ aanvraag, nr, nummer, over: overNummer(PROJECT, nummer, dag), muziek, overzicht, werkwijze: leesWerkwijze(PROJECT), lessen: leesLessen(PROJECT), lopend, afwijzing, plaatjes: plaatjes(nr), vandaag, dag });
     let c, fouten = [], sessie = null;
     for (let poging = 1; poging <= 3; poging++) {
       const a = await claude(poging === 1 ? vraag : `Dit klopt nog niet: ${fouten.join("; ")}. Verbeter het en antwoord weer met ALLEEN het volledige JSON-object.`, { sessie });
@@ -367,7 +367,7 @@ export function maakMaker({ PROJECT, UIT, log, claude, droog, anderSlot = ANDER_
 
     const opties = { map, stap, afspraak: recept, tijdlijn: concept.tijdlijn };
     if (!(verder && bouw.klaar && gelijk(bouw.klaar, lees(map)))) {
-      await maakAf({ ...opties, vraag: bouwPrompt({ concept, map, aangepast, nummer, over: overNummer(PROJECT, nummer), werkwijze: leesWerkwijze(PROJECT), halfWerk: Object.keys(lees(map)).some((n) => n.startsWith("themes/")), plaatjes: plaatjes(nr), fps: recept.fps }) });
+      await maakAf({ ...opties, vraag: bouwPrompt({ concept, map, aangepast, nummer, over: overNummer(PROJECT, nummer), werkwijze: leesWerkwijze(PROJECT), lessen: leesLessen(PROJECT), halfWerk: Object.keys(lees(map)).some((n) => n.startsWith("themes/")), plaatjes: plaatjes(nr), fps: recept.fps }) });
       bewaar({ klaar: lees(map) });
     }
     const r = await renderAf(opties);

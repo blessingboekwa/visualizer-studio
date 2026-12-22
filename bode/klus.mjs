@@ -8,13 +8,12 @@
 // Wordt elke minuut gestart door de bode. Er draait nooit meer dan één klus tegelijk (klus.lock).
 // Claude krijgt geen toegang tot Supabase, sleutels, internet of opdrachten: hij leest het
 // visualizer-project en schrijft alleen in de map van de video waar het om gaat (zie maken.mjs).
-import { existsSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { maakClaude } from "./claude.mjs";
 import { maakMaker } from "./maken.mjs";
 import { maakMelder } from "./melden.mjs";
-import { draaiProces } from "./processen.mjs";
-import { MAX_POGINGEN, MAX_STORINGEN, doeEerste, isLimiet, isStoring, magNu, naFout, naLimiet } from "./rij.mjs";
+import { MAX_POGINGEN, MAX_STORINGEN, doeEerste, isStoring, magNu, naFout, naLimiet } from "./rij.mjs";
 import { maakSlot } from "./slot.mjs";
 import { LOCK, leesInstellingen, maakApi, maakLog, maakStaat } from "./studio.mjs";
 
@@ -23,39 +22,13 @@ const log = maakLog(droog, "klus");
 const cfg = leesInstellingen();
 const { rest } = maakApi(cfg);
 const meld = maakMelder(cfg, log, droog);
-// Vast pad: de Taakplanner kent ~/.local/bin niet altijd. STUDIO_CLAUDE (een .mjs-bestand) is voor tests.
-const CLAUDE = process.env.STUDIO_CLAUDE ? [process.execPath, process.env.STUDIO_CLAUDE] : [[join(homedir(), ".local", "bin", "claude.exe")].find(existsSync) || "claude"];
 // Eigen staat: hoe vaak een klus mislukte. Los van de staat van de bode, zodat ze elkaar niet overschrijven.
 const STAAT = maakStaat("klus-staat.json", { mislukt: {} }, droog);
 const slot = maakSlot({ pad: LOCK, log });
 const nu = () => new Date().toISOString();
 const PATCH = (pad, velden) => rest(pad, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(velden) });
 
-// ---------- Claude Code zonder venster ----------
-// Standaard alleen lezen en zoeken in het visualizer-project. `schrijven` = de paden die hij wel mag veranderen.
-// Met `sessie` gaat hij verder in hetzelfde gesprek. Geeft { tekst, sessie }.
-async function claude(prompt, { schrijven = [], minuten = 25, sessie = null } = {}) {
-  const args = [...CLAUDE.slice(1), "-p", "--output-format", "json", "--strict-mcp-config", "--disable-slash-commands", "--permission-mode", "default",
-    ...(sessie ? ["--resume", sessie] : []),
-    "--tools", schrijven.length ? "Read,Glob,Grep,Edit,Write" : "Read,Glob,Grep",
-    "--allowedTools", "Read(./**)", ...schrijven,
-    "--disallowedTools", "Bash", "PowerShell", "NotebookEdit", "WebFetch", "WebSearch", "Agent", "Read(./.env)", "Read(./.env.*)", "Read(./**/.env)"];
-  let uit;
-  try {
-    uit = (await draaiProces(CLAUDE[0], args, { cwd: cfg.project, minuten, invoer: prompt })).stdout;
-  } catch (err) {
-    if (err.verlopen) throw new Error(`Claude deed er langer dan ${minuten} minuten over.`);
-    let tekst = err.stderr || err.stdout || "";
-    try { tekst = JSON.parse(err.stdout).result || tekst; } catch { /* dan de ruwe tekst */ }
-    throw Object.assign(new Error(`Claude stopte: ${err.message} ${tekst.slice(-300)}`), { limiet: isLimiet(tekst) });
-  }
-  let res;
-  try { res = JSON.parse(uit); } catch { throw new Error(`Onleesbaar antwoord van Claude: ${uit.slice(0, 300)}`); }
-  if (res.is_error) throw Object.assign(new Error(`Claude gaf een fout: ${String(res.result).slice(0, 300)}`), { limiet: isLimiet(String(res.result)) });
-  const u = res.usage || {};
-  log(`Claude: ${Math.round(res.duration_ms / 1000)} s, ${res.num_turns} stappen, ${Math.round(((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0)) / 1000)}k tokens.`);
-  return { tekst: String(res.result), sessie: res.session_id };
-}
+const claude = maakClaude({ project: cfg.project, log });
 const maker = maakMaker({ PROJECT: cfg.project, UIT: cfg.out, log, claude, droog });
 
 // Laat in de app zien waar hij is. Bijzaak: lukt het niet, dan gaat de klus gewoon door.

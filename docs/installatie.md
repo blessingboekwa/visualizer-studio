@@ -108,8 +108,8 @@ Na een wijziging in `bode/`: de lopende bode stoppen (alleen het proces van déz
 ```bash
 H="$LOCALAPPDATA/hermes"; cp "$H/SOUL.md" "$H/SOUL.md.voor-visualizer.bak"
 printf '\n' >> "$H/SOUL.md"; cat hermes/SOUL-visualizer.md >> "$H/SOUL.md"
-cp hermes/viz-rapport-dag.py hermes/viz-rapport-week.py "$H/scripts/"
-hermes cron create "10 11 * * *" --no-agent --script viz-rapport-dag.py --deliver telegram --no-wrap-response --timezone Europe/Amsterdam --catch-up on --name viz-dagrapport
+cp hermes/viz-rapport-avond.py hermes/viz-rapport-week.py "$H/scripts/"
+hermes cron create "0 22 * * *" --no-agent --script viz-rapport-avond.py --deliver telegram --no-wrap-response --timezone Europe/Amsterdam --catch-up on --name viz-avondrapport
 hermes cron create "10 11 * * 1" --no-agent --script viz-rapport-week.py --deliver telegram --no-wrap-response --timezone Europe/Amsterdam --catch-up on --name viz-weekrapport
 ```
 

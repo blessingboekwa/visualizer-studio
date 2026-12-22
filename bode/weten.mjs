@@ -41,6 +41,8 @@ export function faseTekst(n, dag) {
   return f === "uit" ? `uit sinds ${datum(n.uit)}` : f === "komt" ? `komt uit op ${datum(n.uit)}` : "releasedatum niet bekend";
 }
 export const leesWerkwijze = (project) => lees(padVan(project));
+// Wat de avondanalyse uit de cijfers leerde (leren.mjs schrijft dit elke avond opnieuw).
+export const leesLessen = (project) => lees(join(project, "LESSEN.md"));
 export const overNummer = (project, n, dag) => `${n.titel} (${n.id}): ${faseTekst(n, dag)}\n\n${lees(padVan(project, n.id)).replace(/^# .*\n+/, "") || "Er is nog niets over dit nummer vastgelegd."}`;
 
 // Voor Hermes. Met een nummer: alles over dat nummer. Zonder: alle nummers kort, en de werkwijze.

@@ -33,9 +33,13 @@ const werkwijzeBlok = (werkwijze) => (werkwijze ? `Zo werkt Blessing (WERKWIJZE.
 <werkwijze>
 ${werkwijze}
 </werkwijze>` : "");
+const lessenBlok = (lessen) => (lessen ? `Wat de cijfers van de vorige video's leren (elke avond bijgewerkt). Gebruik dit om deze video pakkender te maken, vooral de eerste 3 seconden. Regels en wensen van Blessing gaan voor, en een les met "laag" is een vermoeden, geen regel. Maak nooit een oude video na:
+<lessen>
+${lessen}
+</lessen>` : "");
 const PLEKKEN = `"plek" is "boven" voor de grote zin. Een Bijbelvers of citaat zet je op "vers": dat wordt cursief, en de laatste regel is de verwijzing en wordt goud (bijvoorbeeld "Peace, be still.\\nMark 4:39"). "midden" en "onder" kunnen ook.`;
 
-export function conceptPrompt({ aanvraag, nr, nummer, over, muziek, overzicht, werkwijze, lopend, afwijzing, plaatjes, vandaag, dag = vandaag }) {
+export function conceptPrompt({ aanvraag, nr, nummer, over, muziek, overzicht, werkwijze, lessen, lopend, afwijzing, plaatjes, vandaag, dag = vandaag }) {
   return `Je bedenkt één nieuwe muziekvideo (visualizer) voor TikTok, Instagram Reels en YouTube Shorts bij het nummer "${nummer.titel}". Je werkt zonder dat iemand meekijkt: vraag niets, maar lever het resultaat. Vandaag is ${vandaag}. Je maakt nu alleen het concept; pas na akkoord wordt de video gebouwd.
 
 De aanvraag van Blessing:
@@ -57,6 +61,8 @@ Alle eerdere video's:
 ${overzicht}
 ${lopend ? `\nConcepten die al lopen (niet nog een keer bedenken): ${lopend}\n` : ""}
 ${werkwijzeBlok(werkwijze)}
+
+${lessenBlok(lessen)}
 
 ${nummerBlok(nummer, over, dag)}
 
@@ -93,7 +99,7 @@ Antwoord met ALLEEN dit JSON-object, zonder uitleg ervoor of erna. Wat Blessing 
   "caption": "volledige caption met regeleinden",
   "youtube_titel": "Engelse titel voor YouTube, hooguit 70 tekens, met de naam van het nummer",
   "basis": "naam van een bestaand thema om op voort te bouwen, of leeg",
-  "opmerking": "korte toelichting voor Blessing, of leeg"
+  "opmerking": "korte toelichting voor Blessing; zijn er lessen, zeg dan in één zin welke je hier gebruikt"
 }
 "tot": null betekent: tot het einde. ${PLEKKEN} "formaat" is staand, behalve als Blessing om liggend (YouTube) vraagt.`;
 }
@@ -107,7 +113,7 @@ const TECHNIEK = (map) => `Zo werkt het:
 - Snelheid op deze laptopkaart: streef naar minder dan 0,4 s per beeld (hooguit 1,5 s). Dus: hooguit ongeveer 110 stappen in de hoofdstraal en 24 in een schaduw, elk zwaar onderdeel in map() achter een ruime begrenzing, ruis uit uNoise, fijne ruis alleen dicht bij het oppervlak.
 - Bekende fouten: een lamp die zijn eigen licht blokkeert geeft ringen (laat hem weg uit de schaduwberekening); een te krappe begrenzing laat stukken verdwijnen; uNoise sterk uitvergroten geeft trapjes; sterk vervormde vormen hebben een kleinere stap nodig (d*0.6 tot 0.85); vermijd deling door nul en pow() van een negatief getal.`;
 
-export function bouwPrompt({ concept, map, aangepast, nummer, over, werkwijze, halfWerk, plaatjes, fps }) {
+export function bouwPrompt({ concept, map, aangepast, nummer, over, werkwijze, lessen, halfWerk, plaatjes, fps }) {
   return `Je bouwt de scène voor een muziekvideo bij "${nummer.titel}". Je werkt zonder dat iemand meekijkt: vraag niets. Blessing heeft dit concept goedgekeurd; dat is het akkoord waar CLAUDE.md om vraagt. Wacht dus nergens op.
 
 Lees eerst:
@@ -129,6 +135,8 @@ Waar we op letten:
 ${HUISREGELS}
 
 ${werkwijzeBlok(werkwijze)}
+
+${lessenBlok(lessen)}
 
 Over het nummer (eigen regels gaan voor):
 <nummer>
@@ -214,4 +222,34 @@ Antwoord met ALLEEN dit JSON-object. "antwoord" is hooguit twee korte zinnen in 
   "caption": "nieuwe caption als de feedback daarom vroeg, anders leeg",
   "youtube_titel": "nieuwe YouTube-titel als de feedback daarom vroeg, anders leeg"
 }`;
+}
+
+export function leerPrompt({ cijfers, overzicht, werkwijze, vorige, vandaag }) {
+  return `Je analyseert de korte muziekvideo's van Blessing op TikTok, Instagram Reels en YouTube Shorts. Doel: elke volgende video houdt mensen langer vast en bereikt meer mensen. Je werkt zonder dat iemand meekijkt: vraag niets. Vandaag is ${vandaag}. Wat je opschrijft, krijgt Claude mee bij het bedenken en bouwen van de volgende video.
+
+De cijfers per video en platform (– betekent: het platform geeft dit niet, dat is geen nul):
+${cijfers}
+
+Wat er in elke video zit:
+${overzicht}
+
+De werkwijze (vaste regels van Blessing, die verander je niet):
+${werkwijze}
+
+${vorige ? `De lessen van gisteren. Houd wat nog klopt, scherp aan wat duidelijker werd en haal weg wat de cijfers tegenspreken:\n${vorige}` : "Er zijn nog geen eerdere lessen."}
+
+Zo kijk je:
+- Kijktijd en wegklikken in de eerste 3 seconden zeggen het meest over de haak. Weergaven zeggen vooral hoe ver het platform de video verspreidde.
+- Vergelijk alleen binnen hetzelfde platform, en let op de leeftijd: een video van een paar uur oud is nog niet te beoordelen.
+- Er zijn weinig video's en alles verschilt tegelijk (plek, tekst, lengte, dag). Wees eerlijk over hoe zeker iets is: "hoog" alleen als meerdere video's hetzelfde laten zien, anders "matig" of "laag". Verzin geen oorzaken en beloof niet dat iets viraal gaat.
+- Een les is iets wat je bij de volgende video echt anders kunt doen (eerste beeld, eerste zin, lengte, moment van de gebeurtenis, soort zin, caption).
+- "proef" is één ding om bij de volgende video bewust te proberen, zodat we er morgen iets van leren.
+
+Bekijk video.json in videos/ als je wilt weten welke tekst wanneer in beeld staat. Schrijf gewoon, kort Nederlands zonder vaktaal, in de je-vorm. Antwoord met ALLEEN dit JSON-object:
+{
+  "samenvatting": "drie tot vijf korte zinnen voor Blessing: wat viel vandaag op, wat werkte, wat niet",
+  "lessen": [ { "les": "één zin", "bewijs": "welke video's en cijfers", "zeker": "hoog | matig | laag" } ],
+  "proef": "één zin"
+}
+Hooguit 10 lessen, de belangrijkste eerst.`;
 }

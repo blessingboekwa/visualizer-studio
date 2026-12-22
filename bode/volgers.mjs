@@ -182,7 +182,7 @@ export function maakVolgers({ cfg, rest, log, droog, haal = fetch }) {
     } finally { vrager.sluit(); }
     return klaar;
   }
-  return { haalOp, haalVideos, koppel };
+  return { haalOp, haalVideos, koppel, verbind, voer };
 }
 
 function openBrowser(link) {

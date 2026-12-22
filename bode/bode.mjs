@@ -20,6 +20,7 @@
 //   node bode.mjs --werk             toon open feedback, aanvragen en goedgekeurde concepten
 //   node bode.mjs --statistieken [--vernieuw] [--periode 7]
 //                              cijfers van TikTok, Instagram en YouTube; --vernieuw haalt eerst op
+//   node bode.mjs --rapport avond  cijfers ophalen, Claude laten analyseren, lessen bewaren (LESSEN.md) en het rapport tonen
 //   node bode.mjs --rapport dag|week [--vernieuw]
 //                              dagrapport (gisteren geplaatst) of weekrapport (voor Telegram)
 //   node bode.mjs --koppel           sleutel van Buffer invoeren en de muziekaccounts bevestigen (dubbelklik: Muziekaccounts koppelen.cmd)
@@ -38,6 +39,8 @@ import { join, resolve } from "node:path";
 import { maakBackup } from "./backup.mjs";
 import { maakBijwerker } from "./bijwerken.mjs";
 import { NAAM, hoortBij, maakBuffer } from "./buffer.mjs";
+import { maakClaude } from "./claude.mjs";
+import { maakLeren } from "./leren.mjs";
 import { kanaalRegel, kiesAccounts, koppelAccounts } from "./koppelen.mjs";
 import { maakMelder, maakVapidSleutels } from "./melden.mjs";
 import { leesNummers, voegNummerToe } from "./nummers.mjs";
@@ -290,7 +293,8 @@ function maakPushSleutels() {
 // Statistieken of rapport tonen (Hermes stuurt de uitvoer door naar Telegram).
 async function toonStatistieken() {
   const rapport = heeft("--rapport") ? waarde("--rapport") : null;
-  if (rapport !== null && !["dag", "week"].includes(rapport)) stop("Gebruik: --rapport dag of --rapport week");
+  if (rapport === "avond" && gekoppeld.length) return avondRapport();
+  if (rapport !== null && !["dag", "week"].includes(rapport)) stop("Gebruik: --rapport avond, --rapport dag of --rapport week");
   if (!gekoppeld.length) return console.log("Er zijn nog geen cijfers: de muziekaccounts zijn nog niet gekoppeld in Buffer.");
   if (heeft("--vernieuw")) {
     try { await stats.haalOp(); if (cfg.composioSleutel) await verseCijfers(); } catch (err) {
@@ -315,6 +319,12 @@ async function toonAccounts() {
     console.log("Vastgelegd. Binnen vijf minuten kun je in de app op deze accounts inplannen.");
   }
   console.log(mist.length ? `De sleutel mag niet alles:\n- ${mist.join("\n- ")}` : kanalen.length ? "De sleutel mag alles wat nodig is." : "");
+}
+
+// Het avondrapport: verse cijfers, dan leert Claude ervan. Mislukt er iets, dan komt er toch een rapport.
+async function avondRapport() {
+  for (const doe of [() => stats.haalOp(), () => volgers.haalOp(), verseCijfers]) await doe().catch((err) => log(err.message));
+  console.log(await maakLeren({ cfg, rest, volgers, claude: maakClaude({ project: cfg.project, log }), log, droog }).avond());
 }
 
 // ---------- starten ----------
