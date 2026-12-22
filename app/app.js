@@ -695,6 +695,42 @@ async function weergavenScherm(sleutel, actueel) {
     cijfers, g.video ? el("a", { class: "link", href: `#/video/${g.video.nr}` }, "Bekijk de video") : null);
 }
 
+// Video naar een vriend sturen of op de telefoon bewaren. Delen opent het deelmenu van de telefoon (WhatsApp, op iPhone ook Bewaar video).
+function deelKnoppen(v) {
+  if (demo || !v.video_pad) return null;
+  const naam = `${v.nr}-${v.titel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "video"}.mp4`;
+  const kanDelen = !!navigator.canShare?.({ files: [new File([""], naam, { type: "video/mp4" })] });
+  const label = ios ? "📤 Delen of bewaren" : "📤 Delen";
+  let bestand = null;
+  const deel = kanDelen && el("button", { class: "knop rand", type: "button", onclick: async () => {
+    deel.disabled = true;
+    try {
+      if (!bestand) {
+        deel.textContent = "Video ophalen…";
+        const { data, error } = await sb.storage.from("videos").download(v.video_pad);
+        if (error) throw error;
+        bestand = new File([data], naam, { type: "video/mp4" });
+      }
+      await navigator.share({ files: [bestand] });
+      deel.textContent = label;
+    } catch (err) {
+      // Duurde het ophalen lang, dan wil de telefoon een nieuwe tik. De video is dan al binnen.
+      if (err.name === "NotAllowedError" && bestand) deel.textContent = "Klaar! Tik om te delen";
+      else {
+        deel.textContent = label;
+        if (err.name !== "AbortError") { console.error(err); melding("Dat lukte niet. Probeer het opnieuw."); }
+      }
+    }
+    deel.disabled = false;
+  } }, label);
+  const bewaar = !(ios && kanDelen) && el("button", { class: "knop rand", type: "button", onclick: async () => {
+    const { data, error } = await sb.storage.from("videos").createSignedUrl(v.video_pad, LINK_GELDIG, { download: naam });
+    if (error) return melding("Downloaden lukte niet. Probeer het opnieuw.");
+    location.href = data.signedUrl;
+  } }, "⬇️ Downloaden");
+  return el("div", { class: "rij" }, deel || null, bewaar || null);
+}
+
 async function videoScherm(nr, actueel = () => true) {
   const v = videos.find((x) => x.nr === nr);
   if (!v) return toon(el("a", { class: "terug", href: "#/" }, "‹ Start"), el("p", { class: "leeg" }, "Deze video bestaat niet (meer)."));
@@ -792,6 +828,7 @@ async function videoScherm(nr, actueel = () => true) {
     return knop;
   }
 
+  const delen = deelKnoppen(v);
   const teken = () => {
     const knoppen = [];
     const plan = lopend(v.nr);
@@ -836,6 +873,7 @@ async function videoScherm(nr, actueel = () => true) {
       el("h1", {}, v.titel),
       chip(STATUS[v.status] || v.status, v.status),
       el("p", { class: "uitleg" }, v.video_pad || demo ? `Dit is een verkleinde bekijkversie. ${kanPosten.length ? "Gepost wordt het echte bestand, in volle kwaliteit." : "Het echte bestand, in volle kwaliteit, staat op je laptop."}` : "De bekijkversie is opgeruimd om ruimte te maken. Het echte bestand staat op je laptop."),
+      delen,
       v.caption ? el("div", { class: "blok" }, el("span", { class: "label" }, "Caption"), v.caption) : null,
       v.youtube_titel ? el("div", { class: "blok" }, el("span", { class: "label" }, "Titel op YouTube"), v.youtube_titel) : null,
       ...knoppen,
