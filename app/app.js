@@ -510,6 +510,39 @@ function inklapbaar(naam, lijst, leeg) {
     el("summary", {}, `${naam} (${lijst.length})`), sectie(naam, lijst.map(kaartVideo), leeg));
 }
 
+// ---------- avondrapport: kort op het startscherm, alles op #/rapport ----------
+let rapport = null;
+async function laadRapport() {
+  if (demo) { rapport = DEMO_RAPPORT; return; }
+  const { data, error } = await sb.storage.from("videos").download(`rapport/laatste.json?t=${Date.now()}`).catch((err) => ({ error: err }));
+  if (error || !data) return;
+  try { rapport = JSON.parse(await data.text()); } catch { /* dan blijft het vorige staan */ }
+}
+const DEMO_RAPPORT = { datum: "di 22 dec", totaal: 522, platforms: [{ platform: "tiktok", nieuw: 241, volgers: 612 }, { platform: "instagram", nieuw: 281, volgers: 453 }, { platform: "youtube", nieuw: 0, volgers: 3, later: true }],
+  goed: "Eén hele zin meteen in beeld hield mensen vast.", beter: "76% klikt op Instagram binnen 3 seconden weg.", volgende: "Laat binnen 4 seconden iets gebeuren.", concept: "Oma's koekjes op kerstavond. Komt zo in de app, jij keurt.", samenvatting: "Voorbeeld met verzonnen cijfers.",
+  videos: [{ nr: "07", titel: "Snow globe", weergaven: 431, likes: 15, kijk: [{ platform: "instagram", seconden: 3.8, bekeken: 27, weg: 76 }] }], lessen: [{ les: "Zet de hele zin meteen in beeld.", zeker: "matig" }, { les: "Begin met een figuurtje dat iets doet.", zeker: "laag" }] };
+function rapportKern(r) {
+  const regel = (icoon, kop, tekst) => (tekst ? el("p", { class: "rap-regel" }, el("span", { "aria-hidden": "true" }, icoon), el("span", {}, el("b", {}, `${kop} `), tekst)) : null);
+  return [
+    el("p", { class: "groot-getal" }, `+${getal(r.totaal)}`, el("span", {}, " weergaven")),
+    el("div", { class: "rap-platforms" }, (r.platforms || []).map((p) => el("div", {}, el("span", { class: "tegel-kop" }, platformStip(p.platform), pfNaam(p.platform)),
+      el("b", {}, p.later ? "telt later" : `+${getal(p.nieuw)}`), p.volgers == null ? null : el("span", { class: "tegel-sub" }, `${getal(p.volgers)} volgers`)))),
+    ...(r.mislukt ? [regel("😴", "Analyse", "lukte niet. De vorige lessen blijven gelden.")] : [regel("✅", "Goed:", r.goed), regel("⚠️", "Kan beter:", r.beter), regel("🧪", "Volgende video:", r.volgende)])];
+}
+const rapportBlok = () => (rapport ? el("a", { class: "rapport", href: "#/rapport" }, el("span", { class: "soort" }, `📊 Avondrapport · ${rapport.datum}`), rapportKern(rapport), el("span", { class: "link" }, "Bekijk alles ›")) : null);
+function rapportScherm() {
+  const terug = el("a", { class: "terug", href: "#/" }, "‹ Start"), r = rapport;
+  if (!r) return toon(terug, el("h1", {}, "Avondrapport"), el("p", { class: "leeg" }, "Er is nog geen rapport. Het komt elke avond om 22:00, als je laptop aanstaat."));
+  toon(terug, el("h1", {}, `📊 Avondrapport · ${r.datum}`),
+    el("div", { class: "rapport" }, rapportKern(r), r.concept ? el("p", { class: "rap-regel" }, el("span", { "aria-hidden": "true" }, "💡"), el("span", {}, el("b", {}, "Nieuw concept: "), r.concept)) : null),
+    r.samenvatting ? el("p", {}, r.samenvatting) : null,
+    el("h2", {}, "🎬 Nieuwste video's"),
+    el("div", { class: "weergaven" }, (r.videos || []).map((v) => el("div", { class: "blok" }, el("strong", {}, v.titel), el("div", {}, `${getal(v.weergaven)} weergaven · ${getal(v.likes)} likes`),
+      (v.kijk || []).map((k) => el("div", { class: "uitleg" }, platformStip(k.platform), `${pfNaam(k.platform)}: ${getal(k.seconden)} s gekeken${k.bekeken ? ` (${k.bekeken}%)` : ""}${k.weg == null ? "" : ` · ${k.weg}% klikt snel weg`}`))))),
+    r.lessen?.length ? el("h2", {}, "🧠 Dit neemt Claude mee") : null,
+    r.lessen?.length ? el("ul", { class: "lessen" }, r.lessen.map((l) => el("li", {}, l.les, l.zeker === "laag" ? el("span", { class: "uitleg" }, " (nog onzeker)") : null))) : null);
+}
+
 function startScherm() {
   const wachtConcepten = concepten.filter((c) => c.status === "wacht");
   // Video's met open feedback staan apart: daar is Claude mee bezig, niet jij.
@@ -523,6 +556,7 @@ function startScherm() {
   const online = videos.filter((v) => v.status === "online");
   toon(
     meldingenBlok(),
+    rapportBlok(),
     el("div", { class: "rij start-knoppen" },
       el("a", { class: "knop aanvraag-knop", href: "#/aanvragen" }, "+ Nieuwe video"),
       el("a", { class: "knop rand aanvraag-knop", href: "#/nummers" }, "Liedjes"),
@@ -617,7 +651,7 @@ async function geplaatsteVideos() {
   for (const p of st.posts) (groepen[p.video_nr || eersteRegel(p.tekst).slice(0, 60) || p.id] ||= []).push(p);
   for (const v of videos) if (v.status === "online") groepen[v.nr] ||= []; // staat online, maar er zijn nog geen cijfers
   return Object.entries(groepen).map(([sleutel, posts]) => ({ sleutel, posts, video: videos.find((v) => v.nr === sleutel) || null, op: posts.map((p) => p.geplaatst).sort()[0] || "" }))
-    .map((g) => ({ ...g, titel: g.video?.titel || (g.posts[0] ? videoNaam(g.posts[0]) : g.sleutel), weergaven: somVan(g.posts, "weergaven") }))
+    .map((g) => ({ ...g, titel: g.video?.titel || (g.posts.some((p) => /\/stories\//.test(p.url || "")) ? "Instagram Story" : g.posts[0] ? videoNaam(g.posts[0]) : g.sleutel), weergaven: somVan(g.posts, "weergaven") }))
     .sort((a, b) => b.op.localeCompare(a.op));
 }
 async function weergavenScherm(sleutel, actueel) {
@@ -1378,7 +1412,7 @@ let routeNr = 0;
 async function route({ blijf = false } = {}) {
   const mijn = ++routeNr;
   const actueel = () => mijn === routeNr;
-  await laadPosters();
+  await Promise.all([laadPosters(), ["", "#", "#/", "#/rapport"].includes(location.hash) ? laadRapport() : null]);
   if (!actueel()) return;
   const h = location.hash;
   let m;
@@ -1387,6 +1421,7 @@ async function route({ blijf = false } = {}) {
   else if (h === "#/nummers") nummersScherm();
   else if (h === "#/aanvragen") aanvraagScherm();
   else if ((m = h.match(/^#\/weergaven(?:\/(.+))?$/))) await weergavenScherm(m[1] ? decodeURIComponent(m[1]) : null, actueel);
+  else if (h === "#/rapport") rapportScherm();
   else if (h === "#/statistieken") await statistiekScherm(actueel);
   else startScherm();
   if (blijf) return; // zelfde scherm, alleen ververst: niet naar boven springen
