@@ -36,6 +36,7 @@ Bij elke stap staat wie hem doet. Geheimen (wachtwoorden, geheime sleutels) deel
 Dit is alleen nodig voor inplannen en cijfers. De rest werkt ook zonder.
 
 1. Maak bij WoopSocial een **aparte login** voor je muziek (dus niet de login van Jij regelt 't). De Jij regelt 't studio pakt namelijk het eerste TikTok-account dat hij vindt; samen in één login kan een video op het verkeerde account komen.
+   Liever één login? Dat kan ook, maar dan moet Claude eerst in de Jij regelt 't studio de accounts vastzetten op naam. Koppel je muziekaccounts daar dus niet voordat dat gedaan is.
 2. Koppel daar je TikTok, Instagram en YouTube voor je muziek.
 3. Maak een API-sleutel en geef die net als de vorige geheime sleutel ("het dingetje met de sterretjes").
 4. Vertel Claude de gebruikersnamen van de drie accounts. De bode post alleen op accounts met precies die naam.

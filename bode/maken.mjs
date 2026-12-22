@@ -125,7 +125,7 @@ export function zetCaption(uit, nr, caption, ytTitel) {
 }
 export function zetOverzicht(pad, nr, c, nummer) {
   const cel = (t) => eenRegel(t).replace(/\|/g, "/");
-  const rij = `| ${nr} | ${cel(c.titel)} | ${cel(nummer.titel)} ${klok(c.van)}-${klok(c.tot)} | ${cel(c.setting)} | ${c.teksten.map((t) => cel(t.tekst)).join(" / ") || "geen"} | gemaakt door de studio |`;
+  const rij = `| ${nr} | ${cel(c.titel)} | ${cel(nummer.titel)} ${klok(c.van)}-${klok(c.tot)} | ${cel(c.setting)} | ${c.teksten.map((t) => cel(t.tekst).replace(/\s*\/\s*/g, " ")).join(" / ") || "geen"} | gemaakt door de studio |`;
   const regels = readFileSync(pad, "utf8").trimEnd().split(/\r?\n/);
   const i = regels.findIndex((r) => r.startsWith(`| ${nr} |`));
   if (i >= 0) regels[i] = rij; else regels.push(rij);

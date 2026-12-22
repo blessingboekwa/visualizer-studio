@@ -195,7 +195,7 @@ describe("van aanvraag tot video", { concurrency: 3 }, () => {
     uit = await o.klus(); assert.equal(a.status, "gemaakt", uit); assert.equal(a.voortgang, null);
     const r = o.recept(); assert.deepEqual([r.teksten[0].tekst, r.teksten[1].tekst, r.teksten[1].van, r.nummer, r.poster_s], ["some lights\nwait for you", "come home soon", 4.2, "Kerst.wav", 2]);
     assert.equal(o.lees("project/themes/10-lantaarn/scene.frag"), "// hersteld\n// beter\n");
-    assert.match(o.lees("project/videos/OVERZICHT.md"), /\| 10 \| Lantaarn twee \| Kerst 0:00-0:12 \|/);
+    assert.match(o.lees("project/videos/OVERZICHT.md"), /\| 10 \| Lantaarn twee \| Kerst 0:00-0:12 \|.*\| some lights wait for you \/ come home/);
     assert.equal(o.g("status", "--porcelain"), "M eigen.txt", "eigen werk van Blessing blijft buiten de commit"); assert.match(o.g("log", "-1", "--format=%s"), /feat: video 10 Lantaarn twee/);
     assert.ok(!existsSync(join(o.m, "staat", "klus.lock")));
 
