@@ -571,6 +571,42 @@ function feedbackLijst(v, speler) {
     }));
 }
 
+// Onder een geplaatste video: de cijfers per platform, en hoeveel weergaven er per dag bij kwamen.
+async function videoCijfers(nr) {
+  let posts, metingen;
+  if (demo) {
+    posts = demoStatistieken().posts.filter((p) => p.video_nr === nr);
+    metingen = posts.filter((p) => p.gemeten).flatMap((p) => [3, 2, 1, 0].map((t) => ({ id: p.id, dag: plusDagen(dagNL(), -t), weergaven: Math.round(p.weergaven * (1 - t * 0.2)) })));
+  } else {
+    const p = await sb.from("stat_posts").select("*").eq("video_nr", nr).order("geplaatst");
+    if (p.error || !p.data.length) return null;
+    posts = p.data;
+    const d = await sb.from("stat_posts_dag").select("id,dag,weergaven").in("id", posts.map((x) => x.id)).order("dag");
+    metingen = d.data || [];
+  }
+  if (!posts.length) return null;
+  const pfs = Object.keys(STAT_PLATFORM).filter((pf) => posts.some((p) => p.platform === pf));
+  const som = (pf, k) => { const w = posts.filter((p) => (!pf || p.platform === pf) && p[k] != null); return w.length ? w.reduce((s, p) => s + p[k], 0) : null; };
+  // Groei per dag: het verschil met de vorige meting. Wat er bij de eerste meting stond, telt op de dag van plaatsen.
+  const groei = {}, vorige = {};
+  for (const m of metingen) {
+    const p = posts.find((x) => x.id === m.id), dag = m.id in vorige ? m.dag : dagNL(p.geplaatst);
+    const g = (groei[dag] ||= {});
+    g[p.platform] = (g[p.platform] || 0) + Math.max(0, (m.weergaven || 0) - (vorige[m.id] || 0));
+    vorige[m.id] = m.weergaven || 0;
+  }
+  const kop = (eerste, totaal) => el("thead", {}, el("tr", {}, el("th", {}, eerste), pfs.map((pf) => el("th", {}, platformStip(pf), pfNaam(pf))), totaal && pfs.length > 1 ? el("th", {}, "Totaal") : null));
+  const rij = (naam, f) => el("tr", {}, el("th", { scope: "row" }, naam), pfs.map((pf) => el("td", {}, getal(f(pf)))), pfs.length > 1 ? el("td", {}, getal(f(null))) : null);
+  const gemeten = posts.map((p) => p.gemeten).filter(Boolean).sort().at(-1);
+  const dagen = Object.keys(groei).sort().reverse().slice(0, 30);
+  return el("section", { class: "sectie" },
+    el("h2", {}, "Cijfers"),
+    el("table", { class: "vergelijk" }, kop("", true), el("tbody", {}, [["Weergaven", "weergaven"], ["Likes", "likes"], ["Reacties", "reacties"], ["Shares", "shares"], ["Opgeslagen", "saves"]].map(([n, k]) => rij(n, (pf) => som(pf, k))))),
+    dagen.length ? el("h2", {}, "Nieuwe weergaven per dag") : null,
+    dagen.length ? el("table", { class: "vergelijk" }, kop("Dag", true), el("tbody", {}, dagen.map((d) => rij(korteDag(d), (pf) => (pf ? groei[d][pf] ?? null : Object.values(groei[d]).reduce((a, b) => a + b, 0)))))) : null,
+    el("p", { class: "uitleg" }, gemeten ? `Laatst gemeten ${datum(gemeten)}. Een nieuwe video begint soms op 0: de eerste cijfers komen later.` : "Nog geen cijfers. Die komen kort na het plaatsen."));
+}
+
 async function videoScherm(nr, actueel = () => true) {
   const v = videos.find((x) => x.nr === nr);
   if (!v) return toon(el("a", { class: "terug", href: "#/" }, "‹ Start"), el("p", { class: "leeg" }, "Deze video bestaat niet (meer)."));
@@ -729,8 +765,10 @@ async function videoScherm(nr, actueel = () => true) {
     }
     teken();
   }
+  const cijfers = v.status === "online" ? await videoCijfers(v.nr).catch(() => null) : null;
+  if (!actueel()) return;
   teken();
-  toon(el("a", { class: "terug", href: "#/" }, "‹ Start"), el("div", { class: `video-scherm${liggend ? " liggend" : ""}` }, speler, acties));
+  toon(el("a", { class: "terug", href: "#/" }, "‹ Start"), el("div", { class: `video-scherm${liggend ? " liggend" : ""}` }, speler, acties), cijfers);
 }
 
 // Een rij knoppen waarvan er precies één gekozen is.
@@ -1024,7 +1062,7 @@ async function uitloggen() {
 }
 
 // ---------- statistieken (TikTok, Instagram en YouTube, via Buffer) ----------
-// De bode haalt de cijfers vier keer per dag op; Buffer telt één keer per dag en geeft geen volgers.
+// De bode haalt de cijfers vier keer per dag op; Buffer telt één keer per dag. De volgers komen via Composio.
 const STAT_PLATFORM = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
 const STAT_PERIODES = [[7, "7 dagen"], [30, "30 dagen"], [0, "Alles"]];
 let statPeriode = 7;
@@ -1104,7 +1142,7 @@ function statTegels(st, { van, tot, dagen }) {
     const volgersToen = volgers.filter((r) => r.dag < van).at(-1)?.volgers ?? volgers[0]?.volgers ?? null;
     const groei = volgersNu != null && volgersToen != null ? volgersNu - volgersToen : null;
     const pct = ervoor ? Math.round(((nu - ervoor) / ervoor) * 100) : null;
-    const laatste = rijen.at(-1)?.dag;
+    const laatste = rijen.filter((r) => r.weergaven != null).at(-1)?.dag;
     return el("div", { class: "tegel" },
       el("span", { class: "tegel-kop" }, platformStip(pf), pfNaam(pf)),
       el("span", { class: "tegel-getal" }, getal(nu)),
@@ -1268,7 +1306,7 @@ async function statistiekScherm(actueel) {
       statTop(st, bereik),
       statSoort(st, bereik),
       statVergelijk(st, bereik)),
-    el("p", { class: "uitleg" }, s ? `Opgehaald ${datum(s.opgehaald)}. Buffer telt de cijfers één keer per dag.` : "Nog niet opgehaald."),
+    el("p", { class: "uitleg" }, s ? `Opgehaald ${datum(s.opgehaald)}. Tik op een video voor de cijfers per dag.` : "Nog niet opgehaald."),
     s?.fout ? el("p", { class: "fout" }, `Laatste keer ophalen lukte niet: ${s.fout}`) : null,
     demo ? el("p", { class: "uitleg" }, "Voorbeeldweergave met verzonnen cijfers.") : null);
 }
