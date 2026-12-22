@@ -496,6 +496,13 @@ function meldingenBlok() {
     knop);
 }
 
+const openLijsten = new Set(); // welke lijsten jij hebt opengeklapt, zodat verversen ze niet dichtklapt
+function inklapbaar(naam, lijst, leeg) {
+  const breed = matchMedia("(min-width: 900px)").matches;
+  return el("details", { class: "dicht", open: breed || openLijsten.has(naam), ontoggle: (e) => openLijsten[e.target.open ? "add" : "delete"](naam) },
+    el("summary", {}, `${naam} (${lijst.length})`), sectie(naam, lijst.map(kaartVideo), leeg));
+}
+
 function startScherm() {
   const wachtConcepten = concepten.filter((c) => c.status === "wacht");
   // Video's met open feedback staan apart: daar is Claude mee bezig, niet jij.
@@ -507,7 +514,6 @@ function startScherm() {
   const ingepland = zonderFb.filter((v) => v.status === "goedgekeurd" && lopend(v.nr));
   const goed = zonderFb.filter((v) => v.status === "goedgekeurd" && !lopend(v.nr));
   const online = videos.filter((v) => v.status === "online");
-  const breed = matchMedia("(min-width: 900px)").matches;
   toon(
     meldingenBlok(),
     el("div", { class: "rij start-knoppen" },
@@ -520,10 +526,8 @@ function startScherm() {
         metFeedback.length ? sectie("Feedback gegeven", metFeedback.map(kaartVideo), "") : null,
         aangevraagd.length ? sectie("Aangevraagd", aangevraagd.map(kaartAanvraag), "") : null,
         ingepland.length ? sectie("Ingepland", ingepland.map(kaartVideo), "") : null),
-      el("details", { class: "dicht", open: breed }, el("summary", {}, `Goedgekeurd (${goed.length})`),
-        sectie("Goedgekeurd", goed.map(kaartVideo), "Nog niets goedgekeurd.")),
-      el("details", { class: "dicht", open: breed }, el("summary", {}, `Online (${online.length})`),
-        sectie("Online", online.map(kaartVideo), "Nog niets gemarkeerd als online."))),
+      inklapbaar("Goedgekeurd", goed, "Nog niets goedgekeurd."),
+      inklapbaar("Online", online, "Nog niets gemarkeerd als online.")),
     demo ? el("p", { class: "uitleg" }, "Voorbeeldweergave: niets wordt echt opgeslagen.") : null,
     !demo && pushAan ? el("button", { class: "uitlog", type: "button", onclick: zetPushUit }, "Meldingen uitzetten op dit toestel") : null,
     !demo ? el("button", { class: "uitlog", type: "button", onclick: uitloggen }, "Uitloggen") : null,
@@ -848,6 +852,8 @@ function nummersScherm() {
     fout.textContent = "";
     uploadBezig = knop.disabled = kies.disabled = true;
     bezig.hidden = false;
+    // Gaat het scherm op slot, dan stopt de iPhone met uploaden: dus even wakker houden.
+    const wakker = await navigator.wakeLock?.request("screen").catch(() => null);
     try {
       const ext = (b.name.match(/\.([a-z0-9]{2,5})$/i) || [0, "bin"])[1].toLowerCase();
       const pad = `nieuw/${crypto.randomUUID()}.${ext}`;
@@ -859,13 +865,16 @@ function nummersScherm() {
       uploadBezig = false;
       melding("Verstuurd. Je laptop zet het liedje klaar.");
       await laadAlles();
-      nummersScherm();
+      await route(); // je kunt intussen op een ander scherm zijn
     } catch (err) {
       console.error(err);
       fout.textContent = /^413|too large|exceeded/i.test(err.message) ? "Dit bestand is te groot voor de app. Zet het op je laptop in de map visualizer\\audio." : "Uploaden lukte niet. Kijk of je internet werkt en probeer het opnieuw.";
       knop.disabled = kies.disabled = false;
       bezig.hidden = true;
-    } finally { uploadBezig = false; }
+    } finally {
+      uploadBezig = false;
+      wakker?.release().catch(() => {});
+    }
   } },
     el("h2", {}, "Liedje toevoegen"),
     el("label", { for: "liedje" }, "Kies het bestand"), kies, bestandTekst, vraag, bezig, fout, knop);
@@ -1278,7 +1287,7 @@ function demoStatistieken() {
 // Alleen de laatste navigatie telt: een trager, ouder scherm (bijv. een video
 // die nog laadt) mag een nieuwer scherm niet meer overschrijven.
 let routeNr = 0;
-async function route() {
+async function route({ blijf = false } = {}) {
   const mijn = ++routeNr;
   const actueel = () => mijn === routeNr;
   await laadPosters();
@@ -1291,13 +1300,17 @@ async function route() {
   else if (h === "#/aanvragen") aanvraagScherm();
   else if (h === "#/statistieken") await statistiekScherm(actueel);
   else startScherm();
+  if (blijf) return; // zelfde scherm, alleen ververst: niet naar boven springen
   scherm.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
 
 async function verversStil() {
   await laadAlles().catch(() => {});
-  if (!bezigMetIets()) await route();
+  if (bezigMetIets()) return;
+  const y = window.scrollY;
+  await route({ blijf: true });
+  window.scrollTo(0, y);
 }
 // Tijdens het renderen komt er steeds iets binnen: een paar wijzigingen vlak na elkaar tellen als één keer.
 function verversStraks() {
