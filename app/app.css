@@ -120,7 +120,7 @@ a.knop { text-decoration: none; }
 .inlog input[type="date"] { font-size: 16px; }
 .blok.fb { display: flex; flex-direction: column; gap: 6px; }
 .blok.vast { border-left: 4px solid var(--accent); }
-.tijdlink { background: none; border: 0; padding: 8px 4px; margin: -8px -4px; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; }
+.tijdlink { background: none; border: 0; padding: 14px 8px; margin: -14px -8px; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; }
 .antwoord { margin: 0; font-size: 13px; color: var(--muted); white-space: pre-wrap; }
 .link { color: var(--accent); text-decoration: underline; }
 .rechts .sectie { margin-top: 10px; }
