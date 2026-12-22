@@ -14,6 +14,7 @@ import { kiesNummer, leesNummers, nummerVan } from "./nummers.mjs";
 import { draaiProces } from "./processen.mjs";
 import { bouwPrompt, conceptPrompt, feedbackPrompt, foutPrompt, kijkPrompt } from "./prompts.mjs";
 import { HIER, SOORTEN, klok, veiligeTitel } from "./studio.mjs";
+import { fase, leesWerkwijze, overNummer, vandaagNL } from "./weten.mjs";
 
 export const MAP_PATROON = /^\d{2,3}-[a-z0-9-]{2,60}$/;
 const MAX_RONDES = 6; // bouwen, en daarna hooguit vijf keer verbeteren
@@ -53,7 +54,7 @@ export function leesAanpassing(tekst) {
       const e = r.match(/^\s*eindkaart\s*(?:\(\s*laatste\s*([\d.,]+)\s*s?[a-z]*\s*\))?\s*:\s*(.*)$/i);
       if (e) { uit.eindkaart = /^\(?geen\)?\.?$/i.test(e[2].trim()) ? "" : e[2].trim().replace(/\s*\/\s*/g, "\n"); if (e[1]) uit.eindkaart_s = getal(e[1]); continue; }
       if (/^\s*\(?geen\)?\s*$/i.test(r)) continue;
-      const m = r.match(/^\s*([\d.,]+)\s*s?\s*(?:-|–|tot)\s*(einde|[\d.,]+)\s*s?\s*:\s*(.+?)\s*(?:\[(boven|midden|onder)\])?\s*$/i);
+      const m = r.match(/^\s*([\d.,]+)\s*s?\s*(?:-|–|tot)\s*(einde|[\d.,]+)\s*s?\s*:\s*(.+?)\s*(?:\[(boven|midden|onder|vers)\])?\s*$/i);
       if (!m) { leesbaarAlles = false; continue; }
       teksten.push({ tekst: m[3].replace(/\s*\/\s*/g, "\n"), van: getal(m[1]), tot: /einde/i.test(m[2]) ? null : getal(m[2]), plek: (m[4] || "boven").toLowerCase() });
     }
@@ -247,8 +248,8 @@ export function maakMaker({ PROJECT, UIT, log, claude, droog, anderSlot = ANDER_
     if (droog) return null;
     const muziek = await muziekKaart(nummer);
     const overzicht = readFileSync(join(PROJECT, "videos", "OVERZICHT.md"), "utf8").replace(/^# .*\n/, "");
-    const vandaag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
-    const vraag = conceptPrompt({ aanvraag, nr, nummer, muziek, overzicht, lopend, afwijzing, plaatjes: plaatjes(nr), vandaag });
+    const vandaag = vandaagNL(), dag = aanvraag.postdatum > vandaag ? aanvraag.postdatum : vandaag;
+    const vraag = conceptPrompt({ aanvraag, nr, nummer, over: overNummer(PROJECT, nummer, dag), muziek, overzicht, werkwijze: leesWerkwijze(PROJECT), lopend, afwijzing, plaatjes: plaatjes(nr), vandaag, dag });
     let c, fouten = [], sessie = null;
     for (let poging = 1; poging <= 3; poging++) {
       const a = await claude(poging === 1 ? vraag : `Dit klopt nog niet: ${fouten.join("; ")}. Verbeter het en antwoord weer met ALLEEN het volledige JSON-object.`, { sessie });
@@ -272,6 +273,7 @@ export function maakMaker({ PROJECT, UIT, log, claude, droog, anderSlot = ANDER_
     }
     if (fouten.length) throw new Error(`Het concept voldoet niet: ${fouten.join("; ")}`);
     c = { ...c, titel: veiligeTitel(c.titel), basis: c.basis && existsSync(join(PROJECT, "themes", c.basis, "theme.py")) ? c.basis : "" };
+    if (fase(nummer, dag) === "onbekend") c.opmerking = `${c.opmerking || ""} Ik weet niet wanneer "${nummer.titel}" uitkomt, dus de caption noemt geen datum. Vertel Hermes de releasedatum, dan klopt het bij de volgende video.`.trim();
     mkdirSync(WERK, { recursive: true });
     writeFileSync(join(WERK, `concept-${nr}-v${versie}.json`), `${JSON.stringify({ aanvraag_id: aanvraag.id, nr, versie, nummer: nummer.id, ...c }, null, 2)}\n`);
     return { concept: c, nummer, tekst: leesbaar(c, nummer), duur: Math.round((c.tot - c.van) * 10) / 10 };
@@ -365,7 +367,7 @@ export function maakMaker({ PROJECT, UIT, log, claude, droog, anderSlot = ANDER_
 
     const opties = { map, stap, afspraak: recept, tijdlijn: concept.tijdlijn };
     if (!(verder && bouw.klaar && gelijk(bouw.klaar, lees(map)))) {
-      await maakAf({ ...opties, vraag: bouwPrompt({ concept, map, aangepast, nummer, halfWerk: Object.keys(lees(map)).some((n) => n.startsWith("themes/")), plaatjes: plaatjes(nr), fps: recept.fps }) });
+      await maakAf({ ...opties, vraag: bouwPrompt({ concept, map, aangepast, nummer, over: overNummer(PROJECT, nummer), werkwijze: leesWerkwijze(PROJECT), halfWerk: Object.keys(lees(map)).some((n) => n.startsWith("themes/")), plaatjes: plaatjes(nr), fps: recept.fps }) });
       bewaar({ klaar: lees(map) });
     }
     const r = await renderAf(opties);
@@ -401,7 +403,7 @@ export function maakMaker({ PROJECT, UIT, log, claude, droog, anderSlot = ANDER_
     }
     const recept = map ? leesRecept(map) : null;
     const nummer = recept ? nummerVan(leesNummers(PROJECT), recept.nummer) : null;
-    const vraag = feedbackPrompt({ video, map, lijst, eerder, beelden, recept, nummer });
+    const vraag = feedbackPrompt({ video, map, lijst, eerder, beelden, recept, nummer, over: nummer && overNummer(PROJECT, nummer), werkwijze: leesWerkwijze(PROJECT), dag: vandaagNL() });
     const wensen = lijst.map((f) => `- ${f.tekst}`).join("\n");
     let r;
     if (map) {

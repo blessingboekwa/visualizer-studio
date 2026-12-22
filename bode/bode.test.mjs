@@ -33,7 +33,7 @@ async function opzet(t, { nummers = true, buffer = false } = {}) {
   mkdirSync(join(m, "staat"));
   if (nummers) {
     copyFileSync(v("lied.wav"), join(project, "audio", "Kerst.wav"));
-    writeFileSync(join(project, "audio", "nummers.json"), JSON.stringify({ uitleg: "blijft staan", nummers: [{ id: "kerst", titel: "Kerst", bestand: "Kerst.wav", let_op: "intro heel laten" }], negeren: [] }));
+    writeFileSync(join(project, "audio", "nummers.json"), JSON.stringify({ uitleg: "blijft staan", nummers: [{ id: "kerst", titel: "Kerst", bestand: "Kerst.wav", eigen: "intro heel laten" }], negeren: [] }));
   }
   writeFileSync(join(m, ".env"), `SUPABASE_URL=${nep.url}\nSUPABASE_GEHEIME_SLEUTEL=${SLEUTEL}\nVIDEOS_MAP=${out}\nPROJECT_MAP=${project}\n${buffer === true ? "BUFFER_API_KEY=proef\n" : ""}`);
   const env = { ...process.env, STUDIO_ENV: join(m, ".env"), STUDIO_STAATMAP: join(m, "staat"), ...(buffer ? { NEP_BUFFER: join(m, "buffer.json"), NODE_OPTIONS: `--import ${new URL("./test/nep-buffer.mjs", import.meta.url)}` } : {}) };
@@ -110,7 +110,7 @@ describe("bode", { concurrency: 3 }, () => {
     assert.equal(fout.status, "mislukt"); assert.match(fout.antwoord, /geen geluidsbestand/);
     assert.equal(o.nep.bakken.audio.size, 0, "de bak is weer leeg");
     const lijst = JSON.parse(readFileSync(join(o.project, "audio", "nummers.json"), "utf8"));
-    assert.equal(lijst.uitleg, "blijft staan"); assert.deepEqual(lijst.nummers[0].oudere, ["Kerst.wav"]); assert.equal(lijst.nummers[0].let_op, "intro heel laten");
+    assert.equal(lijst.uitleg, "blijft staan"); assert.deepEqual(lijst.nummers[0].oudere, ["Kerst.wav"]); assert.equal(lijst.nummers[0].eigen, "intro heel laten");
     assert.match(lijst.nummers[0].bestand, /^Kerst - versie \d{4}-\d\d-\d\d\.wav$/); assert.equal(lijst.nummers[1].bestand, "Zomer nacht.mp3");
     assert.ok(existsSync(join(o.project, "audio", "Kerst.wav")), "het oude bestand blijft staan");
     assert.deepEqual(o.nep.db.nummers.map((n) => [n.id, n.duur_s, n.versies]), [["kerst", 11, 2], ["zomer-nacht", 9, 1]]);
@@ -135,6 +135,17 @@ describe("bode", { concurrency: 3 }, () => {
     r = await o.bode("--nummers"); assert.match(r.uit, /kerst-master-4: Kerst master 4/);
     r = await o.bode("--audio", join(o.project, "audio", "Kerst master 4.mp3"), "--versie-van", "kerst"); assert.equal(r.code, 0, r.uit);
     assert.deepEqual(leesNummers(o.project).map((n) => [n.id, n.bestand]), [["kerst", "Kerst master 4.mp3"]]);
+  });
+
+  test("Hermes: weten en onthouden, en een nieuw liedje met releasedatum", async (t) => {
+    const o = await opzet(t);
+    let r = await o.bode("--audio", v("lied2.wav"), "--titel", "Lente", "--uit", "2027-02-31"); assert.equal(r.code, 1); assert.match(r.uit, /JJJJ-MM-DD/); assert.equal(leesNummers(o.project).length, 1, "eerst controleren, dan pas toevoegen");
+    r = await o.bode("--audio", v("lied2.wav"), "--titel", "Lente", "--uit", "2099-03-01", "--verhaal", "Over opnieuw beginnen"); assert.equal(r.code, 0, r.uit); assert.match(r.uit, /komt uit op 1 maart 2099/);
+    r = await o.bode("--onthoud", "Alleen buiten filmen", "--nummer", "lente"); assert.equal(r.code, 0, r.uit); r = await o.bode("--onthoud", "Altijd rustig"); assert.equal(r.code, 0, r.uit);
+    r = await o.bode("--weet"); assert.match(r.uit, /Kerst \(kerst\): releasedatum niet bekend/); assert.match(r.uit, /1\. .*Altijd rustig/); assert.doesNotMatch(r.uit, /Alleen buiten/);
+    r = await o.bode("--weet", "lente"); assert.match(r.uit, /Over opnieuw beginnen[^]*1\. .*Alleen buiten filmen/); r = await o.bode("--nummers"); assert.match(r.uit, /lente: Lente.*komt uit op 1 maart 2099/);
+    r = await o.bode("--over", "kerst", "--uit", "2026-12-18"); assert.match(r.uit, /uit sinds 18 december 2026/); r = await o.bode("--vergeet", "1", "--nummer", "lente"); assert.match(r.uit, /Weggehaald bij "Lente"/);
+    r = await o.bode("--vergeet", "7"); assert.equal(r.code, 1); assert.match(r.uit, /regel van 1 tot 1/); r = await o.bode("--onthoud", "Droog", "--droog"); assert.doesNotMatch((await o.bode("--weet")).uit, /Droog/);
   });
 
   test("allereerste liedje in een lege map", async (t) => {

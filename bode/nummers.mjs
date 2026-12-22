@@ -10,7 +10,7 @@ const GELUID = /\.(wav|mp3|flac|m4a|aac|ogg|aiff?)$/i;
 const SOORT = { wav: "wav", w64: "wav", mp3: "mp3", flac: "flac", ogg: "ogg", aac: "aac", aiff: "aiff", "mov,mp4,m4a,3gp,3g2,mj2": "m4a" };
 export const naarId = (naam) => naam.replace(GELUID, "").normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 
-function leesLijst(project) {
+export function leesLijst(project) {
   const map = join(project, "audio");
   try {
     return { map, lijst: { nummers: [], negeren: [], ...JSON.parse(readFileSync(join(map, "nummers.json"), "utf8")) } };
@@ -18,6 +18,18 @@ function leesLijst(project) {
     if (err.code !== "ENOENT") throw new Error(`audio/nummers.json is geen geldige JSON: ${err.message}`);
     return { map, lijst: { nummers: [], negeren: [] } };
   }
+}
+
+export function bewaarLijst(map, lijst) {
+  const pad = join(map, "nummers.json");
+  writeFileSync(`${pad}.deel`, `${JSON.stringify(lijst, null, 2)}\n`);
+  renameSync(`${pad}.deel`, pad);
+}
+// De rij van dit nummer in de lijst. Een los bestand in audio/ heeft er nog geen: die komt er dan bij.
+export function rijVan(lijst, n) {
+  let rij = lijst.nummers.find((x) => x.id === n.id);
+  if (!rij) lijst.nummers.push(rij = { id: n.id, titel: n.titel, bestand: n.bestand, eindkaart: n.eindkaart });
+  return rij;
 }
 
 export function leesNummers(project) {
@@ -57,11 +69,6 @@ export async function voegNummerToe({ project, bron, soort, titel = "", nummerId
     try { copyFileSync(bron, deel); renameSync(deel, join(map, naam)); } finally { rmSync(deel, { force: true }); }
     return naam;
   };
-  const bewaar = () => {
-    const pad = join(map, "nummers.json");
-    writeFileSync(`${pad}.deel`, `${JSON.stringify(lijst, null, 2)}\n`);
-    renameSync(`${pad}.deel`, pad);
-  };
   const tip = ["mp3", "m4a", "aac", "ogg"].includes(ext) ? ` Dit is een ${ext}; met een wav of flac klinken je video's beter.` : "";
 
   if (soort === "versie") {
@@ -73,11 +80,10 @@ export async function voegNummerToe({ project, bron, soort, titel = "", nummerId
     if (anders) nee(`Dit bestand hoort al bij "${anders.titel}".`);
     const vorige = await geluidInfo(join(map, n.bestand)).catch(() => null);
     const naam = zelfde || zetNeer(`${veiligeTitel(n.titel)} - versie ${vandaag}`);
-    let rij = lijst.nummers.find((x) => x.id === n.id);
-    if (!rij) lijst.nummers.push(rij = { id: n.id, titel: n.titel, bestand: n.bestand, eindkaart: n.eindkaart });
+    const rij = rijVan(lijst, n);
     rij.oudere = [n.bestand, ...(rij.oudere || []).filter((x) => x !== naam)];
     rij.bestand = naam;
-    bewaar();
+    bewaarLijst(map, lijst);
     const scheelt = vorige ? Math.round(info.duur - vorige.duur) : 0;
     return { id: n.id, titel: n.titel, bestand: naam, antwoord: `Nieuwe video's bij "${n.titel}" gebruiken nu deze versie (${klok(Math.floor(info.duur))}). Video's die al klaar zijn houden de oude.${scheelt ? ` Let op: hij is ${Math.abs(scheelt)} ${Math.abs(scheelt) === 1 ? "seconde" : "seconden"} ${scheelt > 0 ? "langer" : "korter"} dan de vorige.` : ""}${tip}` };
   }
@@ -91,6 +97,6 @@ export async function voegNummerToe({ project, bron, soort, titel = "", nummerId
   for (let i = 2; nummers.some((n) => n.id === id) || lijst.nummers.some((n) => n.id === id); i++) id = `${basis}-${i}`;
   const bestand = zetNeer(veiligeTitel(titel));
   lijst.nummers.push({ id, titel, bestand, eindkaart: titel });
-  bewaar();
+  bewaarLijst(map, lijst);
   return { id, titel, bestand, antwoord: `"${titel}" staat in de lijst (${klok(Math.floor(info.duur))}). Je kunt er meteen een video bij aanvragen.${tip}` };
 }

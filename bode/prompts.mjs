@@ -1,5 +1,6 @@
 // De opdrachten aan Claude, op één plek. klus.mjs en maken.mjs vullen ze in.
 import { SOORTEN, klok } from "./studio.mjs";
+import { fase } from "./weten.mjs";
 
 const SOORT_UITLEG = {
   verhaal: "een klein verhaal of gevoel met tekst in beeld die mensen aan iemand willen doorsturen",
@@ -8,15 +9,33 @@ const SOORT_UITLEG = {
   anders: "vrij",
 };
 
-// Regels die voor elk idee en elk beeld gelden. Komen van Blessings eerdere reacties.
-const HUISREGELS = `- Elke video krijgt een duidelijk andere plek, camera en look dan alle eerdere video's. Twijfel je of het te veel op een eerdere lijkt, kies dan iets anders.
+// Regels die voor elk idee en elk beeld gelden, naast de vaste regels in WERKWIJZE.md. Komen van Blessings eerdere reacties.
+const HUISREGELS = `- Elke video krijgt een duidelijk andere plek, camera en gebeurtenis dan alle eerdere video's. Twijfel je of het te veel op een eerdere lijkt, kies dan iets anders. De kleuren blijven wel die uit de vaste regels.
 - Eén simpel gevoel per video. Alles in beeld dient dat gevoel.
 - Sneeuw, regen, bladeren en stof bewegen met gewone tijd, rustig en natuurlijk. Nooit op de beat en nooit omhoog dwarrelen. De muziek hoor je terug in licht, gloed, lampjes en in gebeurtenissen op een aanslag.
 - Eigen GLSL-stijl (raymarching): zachte vormen, echte materialen, licht en schaduw, scherptediepte. Mensen en dieren alleen als eenvoudige houten poppetjes of silhouetten.
-- Geen bestaande merken, logo's, personages of bekende personen. Geen artiestennaam in beeld.
-- Veilige zones (1080 x 1920): niets belangrijks in de bovenste 9%, de onderste 20%, of rechts (x > 85%) onder y = 1000 px. De tekst staat boven (ongeveer 12 tot 30% van de hoogte): houd het beeld daar rustig. De eindkaart staat op ongeveer 72%.`;
+- Geen bestaande merken, logo's, personages of bekende personen, en nooit het gezicht van Blessing. De artiestennaam alleen als dat bij het nummer staat.
+- Veilige zones (1080 x 1920): alles wat belangrijk is staat tussen y = 230 en y = 1600, en onder y = 1000 niet rechts (x > 85%). De grote zin staat boven (y = 230 tot ongeveer 580): houd het beeld daar rustig. De eindkaart staat op ongeveer y = 1370.`;
 
-export function conceptPrompt({ aanvraag, nr, nummer, muziek, overzicht, lopend, afwijzing, plaatjes, vandaag }) {
+// Wat er over de release in de caption moet. dag = de dag waarop de video waarschijnlijk online komt.
+const CAPTION_REGEL = {
+  uit: (t) => `Het nummer is UIT. De caption zegt in één korte zin dat je het nu kunt luisteren, met de titel erbij (bijvoorbeeld: "${t}" is out now on all platforms). Nooit "pre-save", "coming soon", "tonight" of een releasedatum.`,
+  komt: (t) => `Het nummer is NOG NIET uit. De caption noemt de titel en de releasedatum (bijvoorbeeld: "${t}" – out December 18). Nooit "out now", en ook geen "tonight" of "tomorrow", want de video kan op een andere dag online komen. "Pre-save" alleen als er een pre-savelink bekend is.`,
+  onbekend: () => "Er is geen releasedatum bekend. Schrijf niet dat het nummer uit is en noem geen datum. \"Coming soon\" mag alleen als hierboven staat dat het nog moet uitkomen.",
+};
+const nummerBlok = (nummer, over, dag) => `Alles over dit nummer. Staat hier een eigen regel of tekst, dan gaat die voor op de algemene regels:
+<nummer>
+${over}
+</nummer>
+De video komt waarschijnlijk online op ${dag}. Staan er fases bij het nummer, dan geldt de fase van die dag. Alles wat in die fase gevraagd wordt (zoals "out now" of een vraag om het nummer aan een playlist toe te voegen) staat in de caption, en kort in de laatste tekst in beeld of op de eindkaart.
+Voor de caption: ${CAPTION_REGEL[fase(nummer, dag)](nummer.titel)}`;
+const werkwijzeBlok = (werkwijze) => (werkwijze ? `Zo werkt Blessing (WERKWIJZE.md). Wat onder "Onthouden" staat is het nieuwst en gaat voor:
+<werkwijze>
+${werkwijze}
+</werkwijze>` : "");
+const PLEKKEN = `"plek" is "boven" voor de grote zin. Een Bijbelvers of citaat zet je op "vers": dat wordt cursief, en de laatste regel is de verwijzing en wordt goud (bijvoorbeeld "Peace, be still.\\nMark 4:39"). "midden" en "onder" kunnen ook.`;
+
+export function conceptPrompt({ aanvraag, nr, nummer, over, muziek, overzicht, werkwijze, lopend, afwijzing, plaatjes, vandaag, dag = vandaag }) {
   return `Je bedenkt één nieuwe muziekvideo (visualizer) voor TikTok, Instagram Reels en YouTube Shorts bij het nummer "${nummer.titel}". Je werkt zonder dat iemand meekijkt: vraag niets, maar lever het resultaat. Vandaag is ${vandaag}. Je maakt nu alleen het concept; pas na akkoord wordt de video gebouwd.
 
 De aanvraag van Blessing:
@@ -37,19 +56,23 @@ ${plaatjes.length ? `Bekijk eerst hoe de eerdere video's eruitzien (Read): ${pla
 Alle eerdere video's:
 ${overzicht}
 ${lopend ? `\nConcepten die al lopen (niet nog een keer bedenken): ${lopend}\n` : ""}
-Het nummer. ${nummer.let_op || ""}
+${werkwijzeBlok(werkwijze)}
+
+${nummerBlok(nummer, over, dag)}
+
+De muziek:
 ${muziek}
 
 Regels voor de video:
 ${HUISREGELS}
-- Lengte: meestal 12 tot 25 seconden, nooit langer dan 60. Alles is één doorlopende scène in één omgeving (hooguit één overgang).
-- Kies het stuk van het nummer met zorg: begin op een duidelijke aanslag of op 0:00, en eindig in een rustpunt of aan het eind van een maat. Liefst een stuk dat nog niet gebruikt is. Zet een gebeurtenis op een echte aanslag uit de lijst.
-- Frame 0 is het omslagbeeld: de eerste tekst staat er meteen volledig in en het beeld is direct mooi en duidelijk.
+- Lengte: 10 tot 15 seconden. Alleen een verhaal dat echt meer tijd nodig heeft mag ongeveer 30 seconden duren. Alles is één doorlopende scène in één omgeving (hooguit één overgang).
+- Kies het stuk van het nummer met zorg: begin op een sterk stuk, op een duidelijke aanslag (geen lange aanloop), en eindig in een rustpunt of aan het eind van een maat. Is het sterkste stuk al vaak gebruikt, neem dan het sterkste stuk dat nog vrij is. Zet een gebeurtenis op een echte aanslag uit de lijst.
+- Frame 0 is het omslagbeeld: er is meteen beweging, en de eerste tekst (één grote, simpele zin, plek boven) staat er volledig in.
 - Tekst in beeld is Engels, in gewone spreektaal. Hele zinnen blijven bij elkaar. Hooguit 4 korte regels van ongeveer 22 tekens, 2 tot 4 seconden per tekst (nooit langer dan 6). Geen lange stukken zonder tekst, behalve bij de soort sfeer.
-- De sterkste zin is er een die je aan iemand wilt doorsturen. Geen "link in bio", geen "out now" (behalve bij een aankondiging).
-- Beloof of beweer niets wat je niet zeker weet (geen cijfers, geen datums, geen "nummer 1").
+- De sterkste zin is er een die je aan iemand wilt doorsturen. In beeld geen "link in bio". "Out now" of een datum in beeld alleen als de fase van het nummer daarom vraagt, en dan pas in de laatste tekst of op de eindkaart.
+- Beloof of beweer niets wat je niet zeker weet (geen cijfers, geen "nummer 1", geen andere datum dan de releasedatum hierboven).
 - Het moet te bouwen zijn als één shader die op een laptopkaart (NVIDIA T550) snel genoeg rendert: één duidelijk onderwerp, een beperkte omgeving, geen menigte.
-- Caption in het Engels: eerste regel is de haak, dan hooguit 2 korte zinnen, dan 3 tot 5 hashtags. Hooguit één emoji.
+- Caption in het Engels: eerste regel is de haak, dan hooguit 2 korte zinnen, dan de zin over het nummer, dan 3 tot 5 hashtags. Volg de stijl onder "Captions" in de werkwijze.
 
 Antwoord met ALLEEN dit JSON-object, zonder uitleg ervoor of erna. Wat Blessing leest (setting, anders, waarom, tijdlijn, opmerking) schrijf je in gewoon Nederlands, zonder vaktaal en in de je-vorm. Tijden in tijdlijn en teksten tellen vanaf het begin van de video.
 {
@@ -65,14 +88,14 @@ Antwoord met ALLEEN dit JSON-object, zonder uitleg ervoor of erna. Wat Blessing 
   "fade_uit": 0.5,
   "tijdlijn": [ { "van": 0, "tot": 4.2, "beeld": "wat je ziet en wat de camera doet" } ],
   "teksten": [ { "tekst": "eerste regel\\ntweede regel", "van": 0, "tot": 3.8, "plek": "boven" }, { "tekst": "...", "van": 3.8, "tot": null, "plek": "boven" } ],
-  "eindkaart": "${nummer.eindkaart || nummer.titel}",
+  "eindkaart": ${JSON.stringify(nummer.eindkaart || nummer.titel)},
   "eindkaart_s": 3,
   "caption": "volledige caption met regeleinden",
   "youtube_titel": "Engelse titel voor YouTube, hooguit 70 tekens, met de naam van het nummer",
   "basis": "naam van een bestaand thema om op voort te bouwen, of leeg",
   "opmerking": "korte toelichting voor Blessing, of leeg"
 }
-"tot": null betekent: tot het einde. "formaat" is staand, behalve als Blessing om liggend (YouTube) vraagt.`;
+"tot": null betekent: tot het einde. ${PLEKKEN} "formaat" is staand, behalve als Blessing om liggend (YouTube) vraagt.`;
 }
 
 const TECHNIEK = (map) => `Zo werkt het:
@@ -84,11 +107,11 @@ const TECHNIEK = (map) => `Zo werkt het:
 - Snelheid op deze laptopkaart: streef naar minder dan 0,4 s per beeld (hooguit 1,5 s). Dus: hooguit ongeveer 110 stappen in de hoofdstraal en 24 in een schaduw, elk zwaar onderdeel in map() achter een ruime begrenzing, ruis uit uNoise, fijne ruis alleen dicht bij het oppervlak.
 - Bekende fouten: een lamp die zijn eigen licht blokkeert geeft ringen (laat hem weg uit de schaduwberekening); een te krappe begrenzing laat stukken verdwijnen; uNoise sterk uitvergroten geeft trapjes; sterk vervormde vormen hebben een kleinere stap nodig (d*0.6 tot 0.85); vermijd deling door nul en pow() van een negatief getal.`;
 
-export function bouwPrompt({ concept, map, aangepast, nummer, halfWerk, plaatjes, fps }) {
+export function bouwPrompt({ concept, map, aangepast, nummer, over, werkwijze, halfWerk, plaatjes, fps }) {
   return `Je bouwt de scène voor een muziekvideo bij "${nummer.titel}". Je werkt zonder dat iemand meekijkt: vraag niets. Blessing heeft dit concept goedgekeurd; dat is het akkoord waar CLAUDE.md om vraagt. Wacht dus nergens op.
 
 Lees eerst:
-- CLAUDE.md, vooral "Studio", "Snelheidsregels voor shaders" en "Voorkeuren".
+- CLAUDE.md, vooral "Studio" en "Voorkeuren", en .claude/skills/music-visualizer/SKILL.md, vooral "Snelheidsregels voor shaders" en "Kwaliteit". De stappen met commando's daarin zijn niet voor jou: dat doet het script.
 - vizcore/basis.py (de basis waarop je bouwt) en themes/studio-voorbeeld/theme.py en scene.frag (de opzet; neem niet het beeld over).
 - Voor techniek die je nodig hebt (materialen, licht, glas, deeltjes): themes/sneeuwbol/globe.frag, themes/cozy-kerst/scene.frag, themes/musicbox/box.frag. Zoek gericht met Grep, lees niet alles.
 ${concept.basis ? `- Het concept bouwt voort op themes/${concept.basis}/. Neem over wat je nodig hebt; verander dat thema zelf nooit.\n` : ""}${plaatjes.length ? `- Beelden uit de eerdere video's (Read): ${plaatjes.join(", ")}. Dat is het niveau dat we willen, en je video moet er duidelijk anders uitzien.\n` : ""}
@@ -104,6 +127,15 @@ ${TECHNIEK(map)}
 
 Waar we op letten:
 ${HUISREGELS}
+
+${werkwijzeBlok(werkwijze)}
+
+Over het nummer (eigen regels gaan voor):
+<nummer>
+${over}
+</nummer>
+
+Verder:
 - Diepte: iets dichtbij, het onderwerp, en een achtergrond. Warm en koud licht tegenover elkaar. Niet te donker: het onderwerp is meteen te zien op een telefoon.
 - De camera beweegt altijd rustig en vloeiend (ease, golf). Er gebeurt iets op de momenten uit de tijdlijn; gebruik klap_bij() voor de exacte aanslag.
 - Begin mooi (frame 0 is de omslag) en eindig met een beeld dat blijft hangen, met ruimte voor de eindkaart.
@@ -132,7 +164,7 @@ Kijk streng, alsof je Blessing bent die het op een telefoon ziet:
 Zie je iets wat beter moet, verander het dan nu in themes/${map}/ en antwoord met {"goed": false, "wat": "wat je veranderd hebt"}. Je krijgt daarna nieuwe beelden. Is het goed, verander dan niets en antwoord met {"goed": true}.${laatste ? " Dit is de laatste ronde: verander alleen iets wat echt fout is." : ""}`;
 }
 
-export function feedbackPrompt({ video, map, lijst, eerder, beelden, recept, nummer }) {
+export function feedbackPrompt({ video, map, lijst, eerder, beelden, recept, nummer, over, werkwijze, dag }) {
   const items = lijst.map((f) => `- id ${f.id}, over ${f.over === "caption" ? "de caption" : "de video"}${f.tijdstip_s != null ? ` bij ${String(f.tijdstip_s).replace(".", ",")} s` : ""}: ${f.tekst}`).join("\n");
   return `Je verwerkt feedback van Blessing op video ${video.nr} "${video.titel}" (muziekvideo bij "${nummer?.titel || "een eigen nummer"}"). Je werkt zonder dat iemand meekijkt: vraag niets, voer uit. De feedback IS het akkoord.
 ${map ? `
@@ -146,7 +178,7 @@ ${beelden.map((b) => `- ${b}`).join("\n") || "- geen beelden"}
 
 video.json is nu:
 ${JSON.stringify(recept, null, 2)}
-Uitleg: van/tot = het stuk van het nummer in seconden; in teksten tellen van/tot vanaf het begin van de video, "\\n" is een nieuwe regel, plek is boven, midden of onder, tot: null is tot het einde. Een tekst staat 1,2 tot 6 seconden in beeld en twee teksten staan nooit tegelijk op dezelfde plek. Begint de video op 0:00, dan geen fade_in.${nummer && nummer.bestand !== recept.nummer ? `
+Uitleg: van/tot = het stuk van het nummer in seconden; in teksten tellen van/tot vanaf het begin van de video, "\\n" is een nieuwe regel, tot: null is tot het einde. ${PLEKKEN} Een tekst staat 1,2 tot 6 seconden in beeld en twee teksten staan nooit tegelijk op dezelfde plek. Begint de video op 0:00, dan geen fade_in.${nummer && nummer.bestand !== recept.nummer ? `
 "nummer" is een oudere versie van het liedje. De nieuwste is "${nummer.bestand}". Gebruik die alleen als Blessing daarom vraagt; laat van en tot dan gelijk.` : ""}
 
 ${TECHNIEK(map)}
@@ -157,6 +189,11 @@ Huisregels:
 ${HUISREGELS}
 Vraagt Blessing iets dat tegen een huisregel ingaat, dan gaat die wens voor bij deze video.
 
+${werkwijzeBlok(werkwijze)}
+${nummer ? `
+${nummerBlok(nummer, over, dag)}
+De regel over de caption geldt alleen als de feedback over de caption gaat; anders blijft de caption zoals hij is.
+` : ""}
 De huidige caption:
 ${video.caption || "(leeg)"}
 De huidige YouTube-titel: ${video.youtube_titel || "(leeg)"}

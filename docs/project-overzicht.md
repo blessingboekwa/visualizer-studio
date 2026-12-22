@@ -35,6 +35,11 @@ Het is afgeleid van de Jij regelt 't studio, maar staat er helemaal los van: eig
 
 - **Bekijkversie en echt bestand.** De echte video's zijn 60 MB of meer; de studio laat een verkleinde versie zien. Gepost wordt het echte bestand van de laptop, en alleen als dat precies de goedgekeurde versie is.
 - **Liedjes.** Toevoegen kan in de app (tot 50 MB), via Hermes in Telegram (tot 20 MB) of door een bestand in `visualizer\audio` te zetten (geen limiet). De video krijgt het geluid van dat bestand, dus liever wav of flac dan mp3. Een nieuwe versie wordt gebruikt voor nieuwe video's; bestaande video's houden de oude.
+- **Wat iedereen weet, staat op één plek.** In het visualizer-project: `WERKWIJZE.md` (vaste regels voor elke video, captions, het plan
+  voor een nieuw nummer), `nummers/<id>.md` (alles over één nummer: waar het over gaat, fases, eigen regels, teksten) en de releasedatum in
+  `audio/nummers.json`. De klusjesman geeft dit bij elk concept, elke video en elke feedback mee aan Claude. Hermes leest het met `--weet` en
+  zet er iets bij met `--onthoud` en `--over`; Claude Code leest het via `CLAUDE.md`. Is de releasedatum voorbij, dan zegt de caption
+  vanzelf dat het nummer uit is. In de app is dit niet te zien of aan te passen.
 - **Feedback is het akkoord.** Feedback op alleen tekst in beeld is in ongeveer een minuut klaar; feedback op het beeld vraagt een nieuwe render.
 - **Alleen korte video's gaan automatisch** (8 tot 60 seconden). Een visualizer van een heel nummer maak je met Claude Code in `C:\Users\b.boekwa\visualizer`.
 - **Inplannen kan overal.** De laptop moet dan wel aanstaan, want hij stuurt het bestand naar Buffer. Op het moment van posten mag hij uit zijn. TikTok en Instagram staan hooguit vijf hashtags toe.

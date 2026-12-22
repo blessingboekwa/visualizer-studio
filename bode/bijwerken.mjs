@@ -97,6 +97,7 @@ export function maakBijwerker({ cfg, api, rest, haalBestand, log, meld, droog, m
         const bron = join(map, `upload${extname(u.pad)}`);
         await haalBestand(`/storage/v1/object/audio/${u.pad}`, bron);
         antwoord = (await voegNummerToe({ project: cfg.project, bron, soort: u.soort, titel: u.titel || "", nummerId: u.nummer })).antwoord;
+        if (u.soort === "nieuw") antwoord += " Vertel Hermes nog wanneer het uitkomt en waar het over gaat.";
       } catch (err) {
         if (isStoring(err.message)) throw err; // geen internet: volgende minuut opnieuw
         status = "mislukt";

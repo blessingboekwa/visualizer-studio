@@ -49,6 +49,7 @@ Zie `docs/installatie.md`. In het kort: gratis Buffer-account met de drie muziek
 - [x] Taak in Windows Taakplanner ("Visualizer studio - bode") en de instructies in Hermes
 - [x] Twee Hermes-rapporten; ze blijven stil tot de muziekaccounts gekoppeld zijn
 - [x] Muziekaccounts gekoppeld in Buffer en door Blessing bevestigd; cijfers van de oude video's komen binnen
+- [x] Werkwijze en feiten per nummer op één plek, gebruikt door Hermes, de studio en Claude Code; Covenant toegevoegd
 - [ ] De eerste echte post via Buffer (Blessing plant hem in de app in)
 - [ ] Video 07 (Sneeuwbol) staat in de studio op Online, maar Buffer kent er geen post van: navragen
 - [ ] Toegangsregels testen met `supabase/proef-toegang.sql` (Supabase vroeg om opnieuw in te loggen). Inloggen, lezen en meldingen aanzetten zijn met het echte account gelukt

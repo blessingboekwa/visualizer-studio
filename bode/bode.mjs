@@ -11,6 +11,11 @@
 //                              vraag een nieuwe video aan (zoals de knop in de studio)
 //   node bode.mjs --audio "C:\pad\liedje.wav" --titel "Naam"          voeg een nieuw liedje toe
 //   node bode.mjs --audio "C:\pad\liedje.wav" --versie-van forever    nieuwe versie van een bestaand nummer
+//                              bij een nieuw liedje mag ook meteen --uit en --verhaal
+//   node bode.mjs --weet [forever]   wat de studio weet: alle nummers en de werkwijze voor elke video, of alles over één nummer
+//   node bode.mjs --over forever [--uit 2026-12-18|onbekend] [--verhaal "..."]   releasedatum en waar het over gaat
+//   node bode.mjs --onthoud "..." [--nummer forever]   onthouden bij dit nummer, of zonder --nummer voor elke video
+//   node bode.mjs --vergeet 2 [--nummer forever]       regel 2 uit die lijst weghalen (nummering: zie --weet)
 //   node bode.mjs --online 02,03     markeer video's als online (al gepost)
 //   node bode.mjs --werk             toon open feedback, aanvragen en goedgekeurde concepten
 //   node bode.mjs --statistieken [--vernieuw] [--periode 7]
@@ -39,6 +44,7 @@ import { maakOpruimer } from "./opslag.mjs";
 import { maakPoster } from "./posten.mjs";
 import { isStoring } from "./rij.mjs";
 import { maakStatistieken } from "./statistieken.mjs";
+import { faseTekst, leesOver, onthoud, vergeet, watWeten, zetOver } from "./weten.mjs";
 import { ENVPAD, HIER, LOCK, POORT, SOORTEN, STAATMAP, klok, leesInstellingen, maakApi, maakLog, maakStaat } from "./studio.mjs";
 
 const VERSIE = "1";
@@ -171,7 +177,7 @@ function toonNummers() {
   if (!lijst.length) return console.log("Er staat nog geen nummer in de map audio.");
   for (const n of lijst) {
     const d = duur[join(cfg.project, "audio", n.bestand)]?.duur;
-    console.log(`${n.id}: ${n.titel}${d ? ` (${klok(Math.floor(d))})` : ""}, bestand ${n.bestand}${n.oudere?.length ? `, ${n.oudere.length} oudere ${n.oudere.length === 1 ? "versie" : "versies"}` : ""}`);
+    console.log(`${n.id}: ${n.titel}${d ? ` (${klok(Math.floor(d))})` : ""}, ${faseTekst(n)}, bestand ${n.bestand}${n.oudere?.length ? `, ${n.oudere.length} oudere ${n.oudere.length === 1 ? "versie" : "versies"}` : ""}`);
   }
 }
 
@@ -198,15 +204,29 @@ async function voegAudioToe() {
   if (!bron) stop('Gebruik: --audio "pad naar het bestand" met --titel "naam" of --versie-van nummer.');
   if (Boolean(titel) === Boolean(versieVan)) stop(`Is dit een nieuw liedje of een nieuwe versie? Geef --titel "naam" voor een nieuw liedje, of --versie-van met een van deze: ${leesNummers(cfg.project).map((n) => `${n.id} (${n.titel})`).join(", ")}.`);
   if (droog) return console.log(`(droog) ${versieVan ? `Nieuwe versie van ${versieVan}` : `Nieuw liedje "${titel}"`}: ${bron}`);
-  try {
+  await metUitleg(async () => {
+    const over = { uit: waarde("--uit"), verhaal: waarde("--verhaal") }, extra = Object.keys(leesOver(over)).length > 0; // eerst controleren, dan pas toevoegen
     const r = await voegNummerToe({ project: cfg.project, bron: resolve(bron), soort: versieVan ? "versie" : "nieuw", titel, nummerId: versieVan });
     log(`Liedje toegevoegd via de opdrachtregel: ${r.titel} (${r.bestand}).`);
     console.log(r.antwoord);
-  } catch (err) {
+    if (extra) console.log(zetOver(cfg.project, r.id, over));
+  });
+}
+// Fouten met .uitleg zijn bedoeld om aan Blessing te laten zien; de rest is een echte fout.
+async function metUitleg(doe) {
+  try { await doe(); } catch (err) {
     if (!err.uitleg) throw err;
     stop(err.message);
   }
 }
+
+// ---------- weten en onthouden ----------
+const vastleggen = (doe) => () => metUitleg(() => {
+  if (droog) return console.log("(droog) er wordt niets vastgelegd.");
+  const antwoord = doe();
+  log(`Vastgelegd via de opdrachtregel: ${antwoord.split("\n")[0].slice(0, 120)}`);
+  console.log(antwoord);
+});
 
 async function markeerOnline() {
   const nrs = waarde("--online").split(",").map((s) => s.trim()).filter((s) => /^\d{2,3}$/.test(s));
@@ -276,6 +296,10 @@ async function toonAccounts() {
 // ---------- starten ----------
 const OPDRACHTEN = {
   "--online": markeerOnline, "--werk": toonWerk, "--overzicht": toonOverzicht, "--nummers": toonNummers, "--aanvraag": maakAanvraag, "--audio": voegAudioToe,
+  "--weet": () => metUitleg(() => console.log(watWeten(cfg.project, waarde("--weet")))),
+  "--over": vastleggen(() => zetOver(cfg.project, waarde("--over"), { uit: waarde("--uit"), verhaal: waarde("--verhaal") })),
+  "--onthoud": vastleggen(() => onthoud(cfg.project, waarde("--onthoud"), waarde("--nummer"))),
+  "--vergeet": vastleggen(() => vergeet(cfg.project, waarde("--vergeet"), waarde("--nummer"))),
   "--telegram-koppel": koppelTelegram, "--push-sleutels": maakPushSleutels, "--statistieken": toonStatistieken, "--rapport": toonStatistieken, "--accounts": toonAccounts,
   "--koppel": () => koppelAccounts({ sleutel: cfg.bufferSleutel, zetInEnv }),
   "--opruimen": async () => { const r = await ruimOp(); console.log(`In gebruik: ${r.mb} MB van ongeveer 1000 MB.`); },
