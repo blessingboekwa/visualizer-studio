@@ -237,6 +237,7 @@ function maakPushSleutels() {
 async function toonStatistieken() {
   const rapport = heeft("--rapport") ? waarde("--rapport") : null;
   if (rapport !== null && !["dag", "week"].includes(rapport)) stop("Gebruik: --rapport dag of --rapport week");
+  if (!cfg.woopSleutel || !Object.keys(cfg.woopAccounts).length) return console.log("Er zijn nog geen cijfers: de muziekaccounts zijn nog niet gekoppeld aan WoopSocial.");
   if (heeft("--vernieuw")) {
     try { await stats.haalOp(); } catch (err) {
       log(`Statistieken: ${err.message}`);

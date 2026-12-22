@@ -280,7 +280,7 @@ function planFormulier(v, klaar) {
   const mogelijk = PLATFORMS.filter(([w]) => kanPosten.includes(w) && (v.formaat !== "liggend" || w === "youtube"));
   if (!mogelijk.length) {
     return el("div", { class: "blok vast plan" }, el("strong", {}, "Inplannen kan nog niet"),
-      el("p", { class: "uitleg" }, kanPosten.length ? "Een liggende video past alleen op YouTube, en dat account is nog niet gekoppeld." : "Je muziekaccounts zijn nog niet gekoppeld. Heb je deze video zelf al geplaatst, markeer hem dan hieronder als online."));
+      el("p", { class: "uitleg" }, kanPosten.length ? "Een liggende video past alleen op YouTube, en dat account is nog niet gekoppeld." : "Je muziekaccounts zijn nog niet gekoppeld, dus deze video plaats je zelf. Neem het echte bestand van je laptop, uit de map visualizer\\out\\videos, en niet de verkleinde versie hierboven. Tik daarna op \"Ik heb hem zelf al geplaatst\"."));
   }
   const tijdVeld = el("input", { id: "plantijd", type: "datetime-local", value: voorstelTijd(), required: true });
   const vinkjes = mogelijk.map(([w, t]) => {
@@ -705,7 +705,7 @@ async function videoScherm(nr, actueel = () => true) {
       el("span", { class: "soort" }, `Video ${v.nr}${v.versie > 1 ? ` · versie ${v.versie}` : ""} · ${duur(v.duur_s)}${nummerNaam(v.nummer) ? ` · ${nummerNaam(v.nummer)}` : ""}`),
       el("h1", {}, v.titel),
       chip(STATUS[v.status] || v.status, v.status),
-      el("p", { class: "uitleg" }, v.video_pad || demo ? "Dit is een verkleinde bekijkversie. Gepost wordt het echte bestand, in volle kwaliteit." : "De bekijkversie is opgeruimd om ruimte te maken. Het echte bestand staat op je laptop."),
+      el("p", { class: "uitleg" }, v.video_pad || demo ? `Dit is een verkleinde bekijkversie. ${kanPosten.length ? "Gepost wordt het echte bestand, in volle kwaliteit." : "Het echte bestand, in volle kwaliteit, staat op je laptop."}` : "De bekijkversie is opgeruimd om ruimte te maken. Het echte bestand staat op je laptop."),
       v.caption ? el("div", { class: "blok" }, el("span", { class: "label" }, "Caption"), v.caption) : null,
       v.youtube_titel ? el("div", { class: "blok" }, el("span", { class: "label" }, "Titel op YouTube"), v.youtube_titel) : null,
       ...knoppen,

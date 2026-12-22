@@ -2,7 +2,7 @@
 
 Bij elke stap staat wie hem doet. Geheimen (wachtwoorden, geheime sleutels) deel je nooit in een chat en ze komen nooit in git. Reken voor jouw deel op ongeveer een half uur.
 
-> **Stand op 22 december 2026.** Claude heeft via Chrome gedaan: stap 1 en 2 (eigen gratis organisatie "Muziekvisualizers", project `visualizer-studio`, database), stap 3.1 en 3.2, de openbare helft van stap 4 en stap 6. Nog te doen door Blessing: het account voor de app (3.3), de geheime sleutel (4) en de app op de iPhone (7). Stap 3.4 doet Claude daarna.
+> **Stand op 22 december 2026.** Klaar: stap 1 tot en met 4 en stap 6 (eigen gratis organisatie "Muziekvisualizers", project `visualizer-studio`, database, account, sleutel, app online), de Windows-taak, de Hermes-instructies en de back-up. Nog te doen door Blessing: de app op de iPhone (7). Stap 5 (WoopSocial) is een keuze; daar hangen inplannen, cijfers en de twee Hermes-rapporten van af.
 
 ## 1. Supabase-project (jij)
 
@@ -101,7 +101,9 @@ hermes cron create "10 11 * * *" --no-agent --script viz-rapport-dag.py --delive
 hermes cron create "10 11 * * 1" --no-agent --script viz-rapport-week.py --deliver telegram --no-wrap-response --timezone Europe/Amsterdam --catch-up on --name viz-weekrapport
 ```
 
-De klussen start de bode zelf, elke minuut. Daar is geen Hermes-taak voor nodig. De rapporten hebben pas zin als stap 5 klaar is.
+De klussen start de bode zelf, elke minuut. Daar is geen Hermes-taak voor nodig. **De rapporten (de laatste drie regels) zijn nog niet aangezet:** zonder stap 5 zijn er geen cijfers en zou er elke dag een leeg rapport komen.
+
+**Toegangsregels testen.** `supabase/proef-toegang.sql` speelt elke knop van de app na als Blessing, als vreemde en zonder inloggen, en draait daarna alles terug. Plakken in de SQL Editor en op Run klikken. De uitkomst staat in de foutmelding: `PROEF KLAAR goed=... fout=0` is goed. (Op 22 december 2026 geschreven maar nog niet uitgevoerd: Supabase vroeg om opnieuw in te loggen.)
 
 **Back-up (na akkoord).** Privé-repo maken en als `origin` instellen in `C:\Users\b.boekwa\visualizer`; de bode doet de rest (`bode/backup.mjs`).
 

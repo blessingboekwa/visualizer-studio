@@ -46,4 +46,6 @@ Zie `docs/installatie.md`. In het kort: account voor de app aanmaken, geheime sl
 
 - [x] Openbare GitHub-repo `visualizer-studio` met GitHub Pages
 - [x] Privé-repo `visualizer` als back-up van het project (zonder audio en video's)
-- [ ] Taak in Windows Taakplanner en de Hermes-taken aanzetten
+- [x] Taak in Windows Taakplanner ("Visualizer studio - bode") en de instructies in Hermes
+- [ ] Twee Hermes-rapporten: pas als de muziekaccounts gekoppeld zijn, anders komt er elke dag een leeg rapport
+- [ ] Toegangsregels testen met `supabase/proef-toegang.sql` (Supabase vroeg om opnieuw in te loggen). Inloggen, lezen en meldingen aanzetten zijn met het echte account gelukt
