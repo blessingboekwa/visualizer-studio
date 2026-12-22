@@ -206,6 +206,14 @@ a.top-link .top-titel { text-decoration: underline; text-decoration-color: var(-
 .groot-getal { font-size: 52px; font-weight: 700; line-height: 1.1; margin: 8px 0 18px; font-variant-numeric: tabular-nums; }
 .groot-getal span { font-size: 17px; font-weight: 400; color: var(--muted); }
 
+/* avondrapport */
+.rapport { display: flex; flex-direction: column; gap: 8px; background: var(--card); border-radius: 18px; padding: 14px 16px; margin-bottom: 16px; color: inherit; text-decoration: none; }
+.rapport .groot-getal { font-size: 40px; margin: 0; }
+.rap-platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+.rap-platforms > div { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.rap-regel { display: grid; grid-template-columns: 24px 1fr; gap: 6px; margin: 0; line-height: 1.35; }
+.lessen { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+
 /* liedjes, voortgang */
 .kaart .geen.icoon.plat { height: 50px; }
 .voortgang { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
