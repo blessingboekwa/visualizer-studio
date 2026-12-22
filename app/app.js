@@ -529,11 +529,24 @@ function rapportKern(r) {
       el("b", {}, p.later ? "telt later" : `+${getal(p.nieuw)}`), p.volgers == null ? null : el("span", { class: "tegel-sub" }, `${getal(p.volgers)} volgers`)))),
     ...(r.mislukt ? [regel("😴", "Analyse", "lukte niet. De vorige lessen blijven gelden.")] : [regel("✅", "Goed:", r.goed), regel("⚠️", "Kan beter:", r.beter), regel("🧪", "Volgende video:", r.volgende)])];
 }
-const rapportBlok = () => (rapport ? el("a", { class: "rapport", href: "#/rapport" }, el("span", { class: "soort" }, `📊 Avondrapport · ${rapport.datum}`), rapportKern(rapport), el("span", { class: "link" }, "Bekijk alles ›")) : null);
+// Eén smalle regel, standaard dicht. Een stip betekent: nog niet bekeken. Het nieuwe rapport vervangt elke avond het vorige.
+let rapportOpen = false;
+const rapportId = () => rapport.gemaakt || rapport.datum;
+const rapportGezien = () => { try { localStorage.setItem("rapport-gezien", rapportId()); } catch { /* dan blijft de stip staan */ } };
+function rapportBlok() {
+  if (!rapport) return null;
+  const stip = localStorage.getItem("rapport-gezien") === rapportId() ? null : el("span", { class: "rap-nieuw", role: "img", "aria-label": "Nieuw" });
+  const blok = el("details", { class: "rap-balk", open: rapportOpen },
+    el("summary", {}, el("span", { class: "rap-titel" }, el("span", { "aria-hidden": "true" }, "📊 "), "Avondrapport", stip), el("span", { class: "rap-kort" }, `+${getal(rapport.totaal)} weergaven`)),
+    el("div", { class: "rap-in" }, rapportKern(rapport).slice(1), el("a", { class: "link", href: "#/rapport" }, `Alles van ${rapport.datum} ›`)));
+  blok.addEventListener("toggle", () => { rapportOpen = blok.open; if (blok.open) { rapportGezien(); stip?.remove(); } });
+  return blok;
+}
 function rapportScherm() {
   const terug = el("a", { class: "terug", href: "#/" }, "‹ Start"), r = rapport;
   if (!r) return toon(terug, el("h1", {}, "Avondrapport"), el("p", { class: "leeg" }, "Er is nog geen rapport. Het komt elke avond om 22:00, als je laptop aanstaat."));
-  toon(terug, el("h1", {}, `📊 Avondrapport · ${r.datum}`),
+  rapportGezien();
+  toon(terug, el("h1", { class: "rap-kop" }, `📊 Avondrapport · ${r.datum}`),
     el("div", { class: "rapport" }, rapportKern(r), r.concept ? el("p", { class: "rap-regel" }, el("span", { "aria-hidden": "true" }, "💡"), el("span", {}, el("b", {}, "Nieuw concept: "), r.concept)) : null),
     r.samenvatting ? el("p", {}, r.samenvatting) : null,
     el("h2", {}, "🎬 Nieuwste video's"),
