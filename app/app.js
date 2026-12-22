@@ -84,6 +84,7 @@ function melding(tekst) {
   melding.t = setTimeout(() => (m.hidden = true), 3500);
 }
 function duur(s) {
+  if (Number(s) >= 90) return tijd(s); // een heel nummer: 2:36 in plaats van 156,6 s
   return s ? `${Number(s).toFixed(1).replace(".", ",")} s` : "";
 }
 function tijd(s) {

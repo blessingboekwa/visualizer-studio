@@ -36,7 +36,7 @@ idee aanvragen, Claude schrijft een concept, Blessing keurt goed, de laptop bouw
 - [x] Database in één bestand (`supabase/schema.sql`)
 - [x] App: concept, nummerkeuze, liedjes, YouTube, voorbeeldweergave
 - [x] Hermes-bestanden (nog niet actief)
-- [ ] Tests, en één echte proefklus met een nagebootste database
+- [x] Tests, en één echte proefklus met een nagebootste database: video 10 (Someone Misses You), van aanvraag tot versie 2 na feedback
 
 ## Wat Blessing doet
 
