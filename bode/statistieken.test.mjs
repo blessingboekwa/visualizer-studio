@@ -12,9 +12,10 @@ test("weergaven per dag zijn het verschil met de vorige meting", () => {
   const per = Object.fromEntries(groeiPerDag([
     meting("a", 1, 250), meting("a", 2, 100), meting("a", 0, 240), // door elkaar; een kleine correctie omlaag telt als 0
     meting("b", 1, 40), meting("b", 0, 45),
-    meting("oud", 1, 9000), meting("oud", 0, 9010), // eerste meting van een oude post: daar beginnen we pas te tellen
+    meting("oud", 1, 9000), meting("oud", 0, 9010), // stond er al vóór de koppeling: telt op de dag van plaatsen
     meting("weg", 1, 5)], posts).map((r) => [r.dag, r.weergaven]));
-  assert.deepEqual(per, { [dag(2)]: 100, [dag(1)]: 150 + 40, [dag(0)]: 0 + 5 + 10 });
+  assert.equal(Object.keys(per).length, 31); // elke dag een rij, ook als er niets bij kwam
+  assert.deepEqual(Object.fromEntries(Object.entries(per).filter(([, w]) => w)), { [dag(30)]: 9000, [dag(3)]: 100, [dag(2)]: 40, [dag(1)]: 150, [dag(0)]: 0 + 5 + 10 });
 });
 
 function opzet({ posts, metingen = [], inplanningen = [], videos = [], accounts = { tiktok: "MijnMuziek", instagram: "mijnmuziek" } }) {
@@ -53,15 +54,17 @@ test("ophalen: gekoppeld aan de video, alle bladzijden, alleen de ingestelde acc
     ],
   });
   await o.stats.haalOp();
-  assert.deepEqual(o.vragen.at(-1).invoer.filter.channelIds, ["tt", "ig"]);
+  const filter = o.vragen.at(-1).invoer.filter; assert.deepEqual(filter.channelIds, ["tt", "ig"]);
+  assert.ok(filter.dueAt.start && !filter.startDate); // met startDate geeft Buffer geen zelf geplaatste video's
   const [p1, p2, p3, ...rest] = o.bewaard.stat_posts;
   assert.equal(rest.length, 0); // een herinnering is nog geen post
   assert.deepEqual([p1.post_id, p1.video_nr, p1.soort, p1.weergaven, p1.likes, p1.reacties, p1.saves, p1.url], ["plan-7", "11", "sfeer", 130, 12, 1, null, "https://tt/1"]);
   assert.deepEqual([p2.post_id, p2.video_nr, p2.weergaven, p2.gemeten], ["plan-7", "11", null, null]); // nog geen cijfers is iets anders dan nul
   assert.deepEqual([p3.post_id, p3.video_nr], ["p3", "10"]); // zelf geplaatst: herkend aan de eerste regel
-  assert.deepEqual(o.bewaard.stat_accounts, [
-    { platform: "tiktok", dag: dag(1), weergaven: 100, likes: 0, reacties: 0, shares: 0, saves: 0 },
-    { platform: "tiktok", dag: dag(0), weergaven: 30, likes: 12, reacties: 1, shares: 0, saves: 0 }]); // de 5000 van de oude post tellen niet mee
+  assert.deepEqual(o.bewaard.stat_accounts.filter((r) => r.weergaven), [
+    { platform: "tiktok", dag: dag(40), weergaven: 5000, likes: 300, reacties: 1, shares: 0, saves: 0 },
+    { platform: "tiktok", dag: dag(2), weergaven: 100, likes: 0, reacties: 0, shares: 0, saves: 0 },
+    { platform: "tiktok", dag: dag(0), weergaven: 30, likes: 12, reacties: 1, shares: 0, saves: 0 }]);
   const week = await o.stats.overzicht(7);
   assert.match(week, /TikTok: 130 weergaven\./); assert.doesNotMatch(week, /volger/); assert.match(week, /Buffer telt één keer per dag/);
 });

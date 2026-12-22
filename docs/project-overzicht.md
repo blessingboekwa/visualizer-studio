@@ -52,5 +52,5 @@ Het is afgeleid van de Jij regelt 't studio, maar staat er helemaal los van: eig
 ## Werkwijze voor wijzigingen
 
 - Tests: zie `CLAUDE.md`. Lokaal bekijken met een nagemaakte database: `node bode/test/nep-supabase.mjs` en open `http://localhost:8787` (wachtwoord `test`).
-- Na elke app-wijziging het nummer in `app/sw.js` ophogen (nu `viz-studio-v2`).
+- Na elke app-wijziging het nummer in `app/sw.js` ophogen (nu `viz-studio-v3`).
 - Database-wijzigingen: aanpassen in `supabase/schema.sql` én als losse `alter table` draaien in de SQL Editor.

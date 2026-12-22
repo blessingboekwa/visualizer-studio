@@ -13,6 +13,8 @@ import { NAAM, hoortBij, leesIds, maakBuffer } from "./buffer.mjs";
 import { eersteRegel } from "./studio.mjs";
 
 const TELLERS = ["weergaven", "likes", "reacties", "shares", "saves"];
+// Sinds deze dag meten we elke dag. Van ervoor is alleen het totaal per post bekend, dus daarmee vergelijken zou niet eerlijk zijn.
+const METEN_VANAF = "2026-12-22";
 
 const TZ = "Europe/Amsterdam";
 // Datum als JJJJ-MM-DD in Nederlandse tijd.
@@ -33,17 +35,22 @@ const verschil = (nu, toen) => {
 const meervoud = (n, een, meer) => `${getal(n)} ${n === 1 ? een : meer}`;
 
 // Buffer geeft per post alleen het totaal. De groei op een dag is dus het verschil met de vorige meting van die post.
-// De eerste meting van een oudere post telt niet mee: daar zit alles in van vóór we gingen meten.
+// Wat er bij de eerste meting al stond, telt op de dag van plaatsen: zo kloppen ook video's van vóór de koppeling.
 export function groeiPerDag(metingen, posts) {
-  const post = Object.fromEntries(posts.map((p) => [p.id, p])), vorige = {}, dagen = {};
-  for (const m of [...metingen].sort((a, b) => a.dag.localeCompare(b.dag))) {
+  const post = Object.fromEntries(posts.map((p) => [p.id, p])), vorige = {}, dagen = {}, bereik = {};
+  const rij = (platform, dag) => (dagen[`${platform}|${dag}`] ||= { platform, dag, ...Object.fromEntries(TELLERS.map((k) => [k, 0])) });
+  for (const m of [...metingen].sort((x, y) => x.dag.localeCompare(y.dag))) {
     const p = post[m.id], v = vorige[m.id];
     vorige[m.id] = m;
-    if (!p || (!v && dagNL(p.geplaatst) < plusDagen(m.dag, -2))) continue;
-    const rij = (dagen[`${p.platform}|${m.dag}`] ||= { platform: p.platform, dag: m.dag, ...Object.fromEntries(TELLERS.map((k) => [k, 0])) });
-    for (const k of TELLERS) rij[k] += Math.max(0, (m[k] || 0) - (v?.[k] || 0));
+    if (!p) continue;
+    const dag = v ? m.dag : dagNL(p.geplaatst), r = rij(p.platform, dag), b = (bereik[p.platform] ||= { van: dag, tot: m.dag });
+    if (dag < b.van) b.van = dag;
+    if (m.dag > b.tot) b.tot = m.dag;
+    for (const k of TELLERS) r[k] += Math.max(0, (m[k] || 0) - (v?.[k] || 0));
   }
-  return Object.values(dagen);
+  // Dagen zonder groei zijn nul, geen gat.
+  for (const [pf, { van, tot }] of Object.entries(bereik)) for (let d = van; d <= tot; d = plusDagen(d, 1)) rij(pf, d);
+  return Object.values(dagen).sort((x, y) => x.dag.localeCompare(y.dag) || x.platform.localeCompare(y.platform));
 }
 
 export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
@@ -74,7 +81,7 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
     const posts = [];
     for (const org of new Set(kanalen.map((k) => k.organisatie))) {
       posts.push(...await buffer.posts(org,
-        { status: ["sent"], channelIds: kanalen.filter((k) => k.organisatie === org).map((k) => k.id), startDate: `${plusDagen(vandaag, -95)}T00:00:00Z` },
+        { status: ["sent"], channelIds: kanalen.filter((k) => k.organisatie === org).map((k) => k.id), dueAt: { start: `${plusDagen(vandaag, -95)}T00:00:00Z` } }, // startDate slaat zelf geplaatste video's over
         "id text channelService sentAt externalLink notificationStatus metrics { type value } metricsUpdatedAt"));
     }
 
@@ -102,10 +109,9 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
     await upsert("stat_posts", postRijen);
     await upsert("stat_posts_dag", dagRijen);
 
-    // Per dag en platform: alleen de laatste week opnieuw uitrekenen, oudere dagen veranderen niet meer.
-    const metingen = await alles(`stat_posts_dag?select=*&dag=gte.${plusDagen(vandaag, -45)}&order=dag,id`);
-    const accountRijen = groeiPerDag(droog ? [...metingen, ...dagRijen] : metingen, postRijen).filter((r) => r.dag >= plusDagen(vandaag, -7));
-    await upsert("stat_accounts", accountRijen);
+    // Per dag en platform, altijd uit alle bewaarde metingen: dan is het antwoord elke keer hetzelfde.
+    const metingen = await alles(`stat_posts_dag?select=id,dag,${TELLERS.join(",")}&order=dag,id`), bekend = await alles("stat_posts?select=id,platform,geplaatst&order=id");
+    await upsert("stat_accounts", droog ? [] : groeiPerDag(metingen, bekend));
     await upsert("stat_status", [{ id: 1, opgehaald: nu, fout: null }]);
     log(`${droog ? "(droog) " : ""}Statistieken opgehaald: ${kanalen.length} accounts, ${postRijen.length} posts (${postRijen.filter((r) => r.video_nr).length} gekoppeld aan een video).`);
     return { accounts: kanalen.length, posts: postRijen.length };
@@ -137,8 +143,8 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
     const metVolgers = rijen.filter((r) => r.volgers != null);
     const volgersNu = metVolgers.at(-1)?.volgers ?? null;
     const volgersToen = metVolgers.filter((r) => r.dag < van).at(-1)?.volgers ?? metVolgers[0]?.volgers ?? null;
-    const laatsteDag = rijen.filter((r) => r.weergaven).at(-1)?.dag || null;
-    return { weergaven: som(van, tot), ervoor: som(plusDagen(van, -dagen), plusDagen(van, -1)), volgersNu, volgersGroei: volgersNu != null && volgersToen != null ? volgersNu - volgersToen : null, laatsteDag };
+    const laatsteDag = rijen.at(-1)?.dag || null; // de laatste dag waarop Buffer geteld heeft
+    return { weergaven: som(van, tot), ervoor: plusDagen(van, -dagen) >= METEN_VANAF ? som(plusDagen(van, -dagen), plusDagen(van, -1)) : 0, volgersNu, volgersGroei: volgersNu != null && volgersToen != null ? volgersNu - volgersToen : null, laatsteDag };
   }
   // Dezelfde video op meerdere platforms samenvoegen.
   function perVideo(posts) {

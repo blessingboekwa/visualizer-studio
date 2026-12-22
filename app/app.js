@@ -1090,19 +1090,21 @@ function videoNaam(p) {
   return v ? v.titel : eersteRegel(p.tekst).slice(0, 80) || "(zonder tekst)";
 }
 
+// Sinds deze dag meten we elke dag. Van ervoor is alleen het totaal per post bekend, dus daarmee vergelijken zou niet eerlijk zijn.
+const METEN_VANAF = "2026-12-22";
 // Bovenaan: per platform volgers en weergaven, met het verschil met de periode ervoor.
 function statTegels(st, { van, tot, dagen }) {
   return el("div", { class: "tegels" }, statPlatforms(st).map((pf) => {
     const rijen = st.acc.filter((r) => r.platform === pf);
     const som = (a, b) => rijen.filter((r) => r.dag >= a && r.dag <= b).reduce((s, r) => s + (r.weergaven || 0), 0);
     const nu = som(van, tot);
-    const ervoor = statPeriode ? som(plusDagen(van, -dagen), plusDagen(van, -1)) : 0;
+    const ervoor = statPeriode && plusDagen(van, -dagen) >= METEN_VANAF ? som(plusDagen(van, -dagen), plusDagen(van, -1)) : 0;
     const volgers = rijen.filter((r) => r.volgers != null);
     const volgersNu = volgers.at(-1)?.volgers ?? null;
     const volgersToen = volgers.filter((r) => r.dag < van).at(-1)?.volgers ?? volgers[0]?.volgers ?? null;
     const groei = volgersNu != null && volgersToen != null ? volgersNu - volgersToen : null;
     const pct = ervoor ? Math.round(((nu - ervoor) / ervoor) * 100) : null;
-    const laatste = rijen.filter((r) => r.weergaven).at(-1)?.dag;
+    const laatste = rijen.at(-1)?.dag;
     return el("div", { class: "tegel" },
       el("span", { class: "tegel-kop" }, platformStip(pf), pfNaam(pf)),
       el("span", { class: "tegel-getal" }, getal(nu)),
