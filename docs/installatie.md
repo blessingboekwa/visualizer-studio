@@ -2,14 +2,18 @@
 
 Bij elke stap staat wie hem doet. Geheimen (wachtwoorden, geheime sleutels) deel je nooit in een chat en ze komen nooit in git. Reken voor jouw deel op ongeveer een half uur.
 
+> **Stand op 22 december 2026.** Claude heeft via Chrome gedaan: stap 1 en 2 (eigen gratis organisatie "Muziekvisualizers", project `visualizer-studio`, database), stap 3.1 en 3.2, de openbare helft van stap 4 en stap 6. Nog te doen door Blessing: het account voor de app (3.3), de geheime sleutel (4) en de app op de iPhone (7). Stap 3.4 doet Claude daarna.
+
 ## 1. Supabase-project (jij)
 
 1. Ga naar supabase.com en log in met hetzelfde account als van de Jij regelt 't studio. Gratis mag je twee projecten tegelijk hebben.
-2. **New project**:
+2. **New organization**: `Muziekvisualizers`, plan Free. Een eigen organisatie, want de gratis ruimte (1 GB) en het dataverkeer gelden per organisatie; zo kan de ene studio de andere niet vol laten lopen.
+3. **New project** in die organisatie:
    - Name: `visualizer-studio`
-   - Database password: laat Supabase er een maken en bewaar het in je wachtwoordmanager. Verder heb je dit niet nodig.
+   - Database password: laat Supabase er een maken. Je hebt het niet nodig; je kunt het later altijd opnieuw instellen.
    - Region: **Central EU (Frankfurt)**.
-3. Wacht een paar minuten tot het klaar is.
+   - **Grant API access to new tables automatically**: uit. Het databasebestand regelt de toegang zelf.
+4. Wacht een paar minuten tot het klaar is.
 
 ## 2. Database klaarzetten (jij plakt)
 
@@ -33,11 +37,14 @@ Bij elke stap staat wie hem doet. Geheimen (wachtwoorden, geheime sleutels) deel
 
 ## 5. Je muziekaccounts (jij)
 
-Dit is alleen nodig voor inplannen en cijfers. De rest werkt ook zonder.
+Dit is alleen nodig voor inplannen vanuit de app en voor cijfers. De rest werkt ook zonder: je plaatst de video dan zelf en tikt in de app op **Ik heb hem zelf al geplaatst**.
 
-1. Maak bij WoopSocial een **aparte login** voor je muziek (dus niet de login van Jij regelt 't). De Jij regelt 't studio pakt namelijk het eerste TikTok-account dat hij vindt; samen in één login kan een video op het verkeerde account komen.
-   Liever één login? Dat kan ook, maar dan moet Claude eerst in de Jij regelt 't studio de accounts vastzetten op naam. Koppel je muziekaccounts daar dus niet voordat dat gedaan is.
-2. Koppel daar je TikTok, Instagram en YouTube voor je muziek.
+**Geen tweede gratis WoopSocial-login maken.** WoopSocial staat één gratis account per persoon toe (voorwaarden, gelezen op 22 december 2026). Gratis passen er twee sociale accounts in, en die gebruikt de Jij regelt 't studio al. Er passen pas muziekaccounts bij met het betaalde Pro-abonnement (toen $29 per maand, 20 accounts).
+
+Kies je daarvoor, dan in deze volgorde:
+
+1. **Claude zet eerst de Jij regelt 't studio vast op haar eigen accounts.** Die studio pakt nu het eerste TikTok-account dat ze vindt en telt de cijfers van alle accounts bij elkaar op. Koppel dus nog niets voordat dit gedaan is, anders kan een video op het verkeerde account komen.
+2. Jij neemt Pro en koppelt je TikTok, Instagram en YouTube voor je muziek, het liefst in een eigen project (Business Profile) "Muziek".
 3. Maak een API-sleutel en geef die net als de vorige geheime sleutel ("het dingetje met de sterretjes").
 4. Vertel Claude de gebruikersnamen van de drie accounts. De bode post alleen op accounts met precies die naam.
 
