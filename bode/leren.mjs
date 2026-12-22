@@ -2,6 +2,7 @@
 //   1. kijkcijfers ophalen: hoe lang mensen kijken en hoeveel er wegklikken (alleen lezen)
 //   2. Claude vergelijkt alle video's en schrijft de lessen op
 //   3. de lessen komen in LESSEN.md van het visualizer-project; elke nieuwe video krijgt ze mee (zie prompts.mjs)
+//   4. staat er niets meer open, dan vraagt hij zelf een nieuw concept aan (Blessing keurt goed of af)
 // Alles blijft bewaard: cijfers/kijkcijfers.json (per dag) en cijfers/JJJJ-MM-DD.md (het rapport).
 //
 // Wat een platform niet geeft, blijft leeg: TikTok geeft geen wegklikken, YouTube ook niet.
@@ -12,11 +13,14 @@ import { haalJson } from "./maken.mjs";
 import { leerPrompt } from "./prompts.mjs";
 import { dagNL } from "./statistieken.mjs";
 import { linkId } from "./volgers.mjs";
-import { leesLessen, leesWerkwijze } from "./weten.mjs";
+import { leesNummers } from "./nummers.mjs";
+import { faseTekst, leesLessen, leesWerkwijze } from "./weten.mjs";
 
 const rond = (n, d = 1) => (n == null || !Number.isFinite(Number(n)) ? null : Math.round(Number(n) * 10 ** d) / 10 ** d);
 const nl = (n) => (n == null ? "–" : Number(n).toLocaleString("nl-NL"));
 const eenRegel = (t, max) => String(t || "").replace(/\s+/g, " ").trim().slice(0, max);
+
+const ZELF = "Vanzelf aangevraagd na de avondanalyse.";
 
 export function maakLeren({ cfg, rest, volgers, claude, log, droog, haal = fetch, nu = () => new Date() }) {
   const map = join(cfg.project, "cijfers"), PAD = join(map, "kijkcijfers.json");
@@ -86,7 +90,20 @@ export function maakLeren({ cfg, rest, volgers, claude, log, droog, haal = fetch
   function controleer(r) {
     const lessen = (Array.isArray(r?.lessen) ? r.lessen : []).slice(0, 10).map((l) => ({ les: eenRegel(l.les, 300), bewijs: eenRegel(l.bewijs, 300), zeker: ["hoog", "matig", "laag"].includes(l.zeker) ? l.zeker : "laag" })).filter((l) => l.les);
     if (!lessen.length || !r.samenvatting) throw new Error("Claude gaf geen bruikbare analyse.");
-    return { samenvatting: eenRegel(r.samenvatting, 1200), lessen, proef: eenRegel(r.proef, 300) };
+    return { samenvatting: eenRegel(r.samenvatting, 1200), lessen, proef: eenRegel(r.proef, 300), idee: r.idee };
+  }
+
+  // Hooguit één nieuw concept per dag, en alleen als er geen aanvraag of concept meer openstaat: dan ontstaat er nooit een stapel.
+  async function vraagAan(r, nummers) {
+    const onderwerp = eenRegel(r.idee?.onderwerp, 300), nummer = nummers.find((n) => n.id === r.idee?.nummer);
+    if (onderwerp.length < 10 || !nummer) return "";
+    const open = await rest("aanvragen?status=in.(nieuw,ontvangen,concept_klaar,goedgekeurd)&select=id");
+    if (open.length) return "Er staat nog een aanvraag of concept open. Pas als dat klaar is, komt er vanzelf een nieuw.";
+    const laatste = (await rest(`aanvragen?toelichting=like.${encodeURIComponent(`${ZELF}*`)}&select=gemaakt&order=id.desc&limit=1`))[0];
+    if (laatste && dagNL(laatste.gemaakt) === dagNL(nu())) return "";
+    if (!droog) await rest("aanvragen", { method: "POST", body: JSON.stringify({ onderwerp, soort: ["verhaal", "sfeer", "aankondiging"].includes(r.idee.soort) ? r.idee.soort : "verhaal", nummer: nummer.id, toelichting: `${ZELF} ${r.proef ? `Probeer hierbij: ${r.proef}` : ""}`.trim() }) });
+    log(`Nieuw concept aangevraagd na de analyse: ${onderwerp}`);
+    return `Nieuw concept: ${onderwerp}\nJe krijgt een melding als het in de studio staat. Goedkeuren doe jij.`;
   }
 
   async function avond() {
@@ -97,16 +114,18 @@ export function maakLeren({ cfg, rest, volgers, claude, log, droog, haal = fetch
     const groei = vandaag.map((a) => `${NAAM[a.platform] || a.platform} +${nl(a.weergaven || 0)}${a.volgers == null ? "" : ` (${nl(a.volgers)} volgers)`}`).join(", ");
     const feiten = [kop, "", `Nieuwe weergaven vandaag: ${groei || "nog niet geteld"}.`, "", "Nieuwste video's:", kort(lijst), ...(fouten.length ? ["", `Geen nieuwe kijktijd van ${fouten.join(" en ")}; daarvoor telt de vorige meting.`] : [])];
     let r;
+    const nummers = leesNummers(cfg.project);
     try {
       const overzicht = existsSync(join(cfg.project, "videos", "OVERZICHT.md")) ? readFileSync(join(cfg.project, "videos", "OVERZICHT.md"), "utf8") : "";
-      const a = await claude(leerPrompt({ cijfers: tabel(lijst), overzicht, werkwijze: leesWerkwijze(cfg.project), vorige: leesLessen(cfg.project), vandaag: dag }), { minuten: 15 });
+      const a = await claude(leerPrompt({ cijfers: tabel(lijst), overzicht, werkwijze: leesWerkwijze(cfg.project), vorige: leesLessen(cfg.project), vandaag: dag, nummers: nummers.map((n) => `- ${n.id}: ${n.titel}, ${faseTekst(n, dag)}`).join("\n") }), { minuten: 15 });
       r = controleer(haalJson(a.tekst));
     } catch (err) {
       log(`Analyse: ${err.message}`);
       return [...feiten, "", "De analyse lukte vanavond niet. De lessen van de vorige keer blijven gelden."].join("\n");
     }
     schrijf(join(cfg.project, "LESSEN.md"), `# Lessen uit de cijfers\n\nBijgewerkt op ${dag} door de avondanalyse. Niet met de hand aanpassen: elke avond wordt dit opnieuw geschreven. Vaste regels horen in WERKWIJZE.md.\n\n${r.lessen.map((l) => `- ${l.les} (${l.zeker}; ${l.bewijs})`).join("\n")}\n${r.proef ? `\nBij de volgende video proberen: ${r.proef}\n` : ""}`);
-    const rapport = [...feiten, "", r.samenvatting, "", "Dit neemt Claude mee:", ...r.lessen.slice(0, 5).map((l) => `- ${l.les}${l.zeker === "laag" ? " (nog onzeker)" : ""}`), ...(r.proef ? ["", `Volgende video proberen: ${r.proef}`] : [])].join("\n");
+    const nieuw = await vraagAan(r, nummers).catch((err) => { log(`Nieuw concept: ${err.message}`); return "Een nieuw concept aanvragen lukte vanavond niet."; });
+    const rapport = [...feiten, "", r.samenvatting, "", "Dit neemt Claude mee:", ...r.lessen.slice(0, 5).map((l) => `- ${l.les}${l.zeker === "laag" ? " (nog onzeker)" : ""}`), ...(r.proef ? ["", `Volgende video proberen: ${r.proef}`] : []), ...(nieuw ? ["", nieuw] : [])].join("\n");
     schrijf(join(map, `${dag}.md`), `${rapport}\n\n## Alle cijfers\n\n${tabel(lijst)}\n\n## Alle lessen\n\n${r.lessen.map((l) => `- ${l.les} (${l.zeker}; ${l.bewijs})`).join("\n")}\n`);
     log(`Avondanalyse klaar: ${lijst.length} video's, ${r.lessen.length} lessen.`);
     return rapport;

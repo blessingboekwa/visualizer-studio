@@ -224,7 +224,7 @@ Antwoord met ALLEEN dit JSON-object. "antwoord" is hooguit twee korte zinnen in 
 }`;
 }
 
-export function leerPrompt({ cijfers, overzicht, werkwijze, vorige, vandaag }) {
+export function leerPrompt({ cijfers, overzicht, werkwijze, vorige, vandaag, nummers = "" }) {
   return `Je analyseert de korte muziekvideo's van Blessing op TikTok, Instagram Reels en YouTube Shorts. Doel: elke volgende video houdt mensen langer vast en bereikt meer mensen. Je werkt zonder dat iemand meekijkt: vraag niets. Vandaag is ${vandaag}. Wat je opschrijft, krijgt Claude mee bij het bedenken en bouwen van de volgende video.
 
 De cijfers per video en platform (– betekent: het platform geeft dit niet, dat is geen nul):
@@ -249,7 +249,10 @@ Bekijk video.json in videos/ als je wilt weten welke tekst wanneer in beeld staa
 {
   "samenvatting": "drie tot vijf korte zinnen voor Blessing: wat viel vandaag op, wat werkte, wat niet",
   "lessen": [ { "les": "één zin", "bewijs": "welke video's en cijfers", "zeker": "hoog | matig | laag" } ],
-  "proef": "één zin"
+  "proef": "één zin",
+  "idee": { "onderwerp": "idee voor de volgende video in één of twee zinnen (hooguit 250 tekens): plek, gevoel en eerste zin in beeld", "nummer": "id van het nummer", "soort": "verhaal | sfeer | aankondiging" }
 }
+Het idee gebruikt de lessen en de proef, en is een duidelijk andere plek en gebeurtenis dan alle eerdere video's. Kies uit deze nummers, en liefst een dat al uit is:
+${nummers}
 Hooguit 10 lessen, de belangrijkste eerst.`;
 }
