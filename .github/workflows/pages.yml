@@ -17,12 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.nogeens.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app
+      # GitHub ziet het pakket soms niet meteen na het uploaden (deploy-pages, melding 451). Dan na een pauze nog een keer.
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: nogeens
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
