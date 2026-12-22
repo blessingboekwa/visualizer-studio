@@ -80,11 +80,14 @@ export function maakBuffer({ sleutel, haal = fetch, wacht = (ms) => new Promise(
     return lijst;
   }
 
+  // Een post die er niet is meldt Buffer op twee manieren: met een code, of (bij verwijderen) alleen met deze tekst.
+  const isWeg = (err) => err.code === "NOT_FOUND" || /post not found/i.test(err.message);
+
   // null = de post bestaat niet (meer).
   async function post(id) {
     try {
       return (await vraag("query($id: PostId!) { post(input: { id: $id }) { id status dueAt externalLink error { message } } }", { id })).post;
-    } catch (err) { if (err.code === "NOT_FOUND") return null; throw err; }
+    } catch (err) { if (isWeg(err)) return null; throw err; }
   }
 
   async function maakPost(invoer) {
@@ -99,7 +102,7 @@ export function maakBuffer({ sleutel, haal = fetch, wacht = (ms) => new Promise(
     try {
       const { deletePost: r } = await vraag("mutation($id: PostId!) { deletePost(input: { id: $id }) { __typename ... on MutationError { message } } }", { id });
       if (r.message) throw fout(r.message);
-    } catch (err) { if (err.code !== "NOT_FOUND") throw err; }
+    } catch (err) { if (!isWeg(err)) throw err; }
   }
 
   // ---------- een groot bestand in stukken (tus) ----------

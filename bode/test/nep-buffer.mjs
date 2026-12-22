@@ -18,7 +18,7 @@ globalThis.fetch = async (url, o = {}) => {
     if (/organizations/.test(q)) return D({ account: { organizations: [{ id: "org" }] } });
     if (/channels\(/.test(q)) return D({ channels: [["tt", "tiktok", "MijnMuziek"], ["ig", "instagram", "mijnmuziek"], ["yt", "youtube", "Mijn Muziek"]].map(([id, service, name]) => ({ id, service, name, type: "business", hasActiveMemberDevice: true })) });
     if (/createPost\(/.test(q)) { const i = w.invoer, id = `p${Object.keys(s.posts).length + 1}${i.channelId}`; s.posts[id] = { id, status: "scheduled", channelId: i.channelId, channelService: { tt: "tiktok", ig: "instagram", yt: "youtube" }[i.channelId], text: i.text, dueAt: i.dueAt, invoer: i }; return D({ createPost: { __typename: "PostActionSuccess", post: { id } } }); }
-    if (/deletePost\(/.test(q)) { delete s.posts[w.id]; return D({ deletePost: { __typename: "DeletePostSuccess" } }); }
+    if (/deletePost\(/.test(q)) { if (!s.posts[w.id]) return D({ deletePost: { __typename: "VoidMutationError", message: "Post not found" } }); delete s.posts[w.id]; return D({ deletePost: { __typename: "DeletePostSuccess" } }); }
     if (/posts\(/.test(q)) return D({ posts: { edges: Object.values(s.posts).filter((p) => !w.invoer.filter.status || w.invoer.filter.status.includes(p.status)).map((node) => ({ node })), pageInfo: { hasNextPage: false } } });
     return s.posts[w.id] ? D({ post: s.posts[w.id] }) : J({ data: null, errors: [{ message: "weg", extensions: { code: "NOT_FOUND" } }] });
   } finally { writeFileSync(pad, JSON.stringify(s)); }

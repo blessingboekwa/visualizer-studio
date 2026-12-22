@@ -78,7 +78,7 @@ function opzet({ rij, video = {}, feedback = [], inBuffer = {}, stoor = () => un
       const i = w.invoer;
       return doe(`maak ${i.channelId}`, () => { const id = `nieuw-${i.channelId}`; gemaakt.push(i); inBuffer[id] = { status: "scheduled", channelId: i.channelId, text: i.text, dueAt: i.dueAt }; return goed({ createPost: { __typename: "PostActionSuccess", post: { id } } }); });
     }
-    if (/deletePost\(/.test(q)) return doe(`weg ${w.id}`, () => { if (!inBuffer[w.id]) return fout("NOT_FOUND"); delete inBuffer[w.id]; return goed({ deletePost: { __typename: "DeletePostSuccess" } }); });
+    if (/deletePost\(/.test(q)) return doe(`weg ${w.id}`, () => { if (!inBuffer[w.id]) return goed({ deletePost: { __typename: "VoidMutationError", message: "Post not found" } }); delete inBuffer[w.id]; return goed({ deletePost: { __typename: "DeletePostSuccess" } }); });
     if (/posts\(/.test(q)) {
       const [k] = w.invoer.filter.channelIds;
       return doe(`posts ${k}`, () => goed({ posts: { edges: Object.entries(inBuffer).filter(([, p]) => p.channelId === k).map(([id, p]) => ({ node: { id, ...p } })), pageInfo: { hasNextPage: false } } }));
@@ -265,6 +265,11 @@ test("wordt hij al geplaatst, dan blijft hij staan en komt er maar één melding
   await door(o, 31);
   assert.equal(o.rij.status, "geplaatst"); assert.equal(o.v.status, "online"); assert.equal(o.meldingen.length, 2);
 });
+test("annuleren van een post die al uit Buffer weg is: gewoon geannuleerd", async () => {
+  const o = opzet({ rij: ingepland({ status: "annuleren" }), inBuffer: {} });
+  await o.ronde(); assert.equal(o.rij.status, "geannuleerd", o.rij.fout);
+});
+
 test("annuleren lukt niet: blijft op annuleren en gaat later alsnog weg", async (t) => {
   let stuk = true;
   const door = metKlok(t), o = opzet({ rij: ingepland(), inBuffer: wachtend(), feedback: [geleden(1)], stoor: (w) => (stuk && w.startsWith("weg") ? fout("UNEXPECTED", 500) : undefined) });
