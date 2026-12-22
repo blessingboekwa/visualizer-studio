@@ -31,7 +31,7 @@ export function maakOpruimer({ cfg, api, rest, log, droog, nu = Date.now, master
     const videos = await rest("videos?select=nr,status,video_pad,poster_pad,bijgewerkt&order=bijgewerkt");
     const alles = await lijst("videos");
     const nodig = new Set(videos.flatMap((v) => [v.video_pad, v.poster_pad]).filter(Boolean));
-    const los = alles.filter((b) => !nodig.has(b.pad) && nu() - b.tijd > DAG);
+    const los = alles.filter((b) => !nodig.has(b.pad) && !b.pad.startsWith("rapport/") && nu() - b.tijd > DAG);
     await verwijder("videos", los.map((b) => b.pad));
     const audio = (await lijst("audio")).filter((b) => nu() - b.tijd > DAG);
     await verwijder("audio", audio.map((b) => b.pad));

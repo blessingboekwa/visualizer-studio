@@ -321,10 +321,12 @@ async function toonAccounts() {
   console.log(mist.length ? `De sleutel mag niet alles:\n- ${mist.join("\n- ")}` : kanalen.length ? "De sleutel mag alles wat nodig is." : "");
 }
 
+// Het laatste rapport voor in de app: één bestandje in de afgeschermde map van de video's.
+const bewaarOnline = (rapport) => api("/storage/v1/object/videos/rapport/laatste.json", { method: "POST", headers: { "Content-Type": "application/json", "x-upsert": "true", "Cache-Control": "no-cache" }, body: JSON.stringify(rapport) });
 // Het avondrapport: verse cijfers, dan leert Claude ervan. Mislukt er iets, dan komt er toch een rapport.
 async function avondRapport() {
   for (const doe of [() => stats.haalOp(), () => volgers.haalOp(), verseCijfers]) await doe().catch((err) => log(err.message));
-  console.log(await maakLeren({ cfg, rest, volgers, claude: maakClaude({ project: cfg.project, log }), log, droog }).avond());
+  console.log(await maakLeren({ cfg, rest, bewaarOnline, volgers, claude: maakClaude({ project: cfg.project, log }), log, droog }).avond());
 }
 
 // ---------- starten ----------

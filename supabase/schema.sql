@@ -370,7 +370,7 @@ end $$;
 -- Opslag: privé bakken ------------------------------------------------------------
 -- 52428800 = 50 MB, het hoogste dat het gratis abonnement toelaat.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('videos', 'videos', false, 52428800, array['video/mp4', 'image/jpeg']),
+values ('videos', 'videos', false, 52428800, array['video/mp4', 'image/jpeg', 'application/json']),
        ('audio', 'audio', false, 52428800, array['audio/*', 'application/octet-stream'])
 on conflict (id) do update
   set public = false,

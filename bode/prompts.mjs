@@ -247,12 +247,15 @@ Zo kijk je:
 
 Bekijk video.json in videos/ als je wilt weten welke tekst wanneer in beeld staat. Schrijf gewoon, kort Nederlands zonder vaktaal, in de je-vorm. Antwoord met ALLEEN dit JSON-object:
 {
-  "samenvatting": "drie tot vijf korte zinnen voor Blessing: wat viel vandaag op, wat werkte, wat niet",
+  "goed": "wat het best werkte, in hooguit 12 woorden, met één getal als dat helpt",
+  "beter": "wat het meest beter kan, in hooguit 12 woorden, met één getal als dat helpt",
+  "volgende": "wat we bij de volgende video doen, in hooguit 12 woorden",
+  "samenvatting": "twee of drie korte zinnen voor Blessing: wat viel vandaag op",
   "lessen": [ { "les": "één zin", "bewijs": "welke video's en cijfers", "zeker": "hoog | matig | laag" } ],
   "proef": "één zin",
-  "idee": { "onderwerp": "idee voor de volgende video in één of twee zinnen (hooguit 250 tekens): plek, gevoel en eerste zin in beeld", "nummer": "id van het nummer", "soort": "verhaal | sfeer | aankondiging" }
+  "idee": { "titel": "het idee in hooguit 8 woorden, Nederlands", "onderwerp": "idee voor de volgende video in één of twee zinnen (hooguit 250 tekens): plek, gevoel en eerste zin in beeld", "nummer": "id van het nummer", "soort": "verhaal | sfeer | aankondiging" }
 }
 Het idee gebruikt de lessen en de proef, en is een duidelijk andere plek en gebeurtenis dan alle eerdere video's. Kies uit deze nummers, en liefst een dat al uit is:
 ${nummers}
-Hooguit 10 lessen, de belangrijkste eerst.`;
+Hooguit 10 lessen, de belangrijkste eerst. "goed", "beter" en "volgende" leest Blessing in één oogopslag op de telefoon: gewone woorden, geen bijzinnen.`;
 }
