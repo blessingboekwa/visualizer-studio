@@ -200,6 +200,12 @@ a.top-link .top-titel { text-decoration: underline; text-decoration-color: var(-
   .stat-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
 }
 
+/* weergaven */
+.weergaven { display: flex; flex-direction: column; gap: 10px; }
+.kaart .aantal { font-weight: 700; font-variant-numeric: tabular-nums; }
+.groot-getal { font-size: 52px; font-weight: 700; line-height: 1.1; margin: 8px 0 18px; font-variant-numeric: tabular-nums; }
+.groot-getal span { font-size: 17px; font-weight: 400; color: var(--muted); }
+
 /* liedjes, voortgang */
 .kaart .geen.icoon.plat { height: 50px; }
 .voortgang { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }

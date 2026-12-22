@@ -526,7 +526,8 @@ function startScherm() {
     el("div", { class: "rij start-knoppen" },
       el("a", { class: "knop aanvraag-knop", href: "#/aanvragen" }, "+ Nieuwe video"),
       el("a", { class: "knop rand aanvraag-knop", href: "#/nummers" }, "Liedjes"),
-      el("a", { class: "knop rand aanvraag-knop", href: "#/statistieken" }, "Cijfers")),
+      el("a", { class: "knop rand aanvraag-knop", href: "#/weergaven" }, "Weergaven"),
+      el("a", { class: "knop rand aanvraag-knop", href: "#/statistieken" }, "Statistieken")),
     el("div", { class: "kolommen" },
       el("div", {},
         sectie("Wacht op jou", [...wachtConcepten.map(kaartConcept), ...wachtVideos.map(kaartVideo)], "Niets te doen. Alles is bekeken."),
@@ -572,13 +573,13 @@ function feedbackLijst(v, speler) {
 }
 
 // Onder een geplaatste video: de cijfers per platform, en hoeveel weergaven er per dag bij kwamen.
-async function videoCijfers(nr) {
+async function videoCijfers(nr, lijst = null) {
   let posts, metingen;
   if (demo) {
-    posts = demoStatistieken().posts.filter((p) => p.video_nr === nr);
+    posts = lijst || demoStatistieken().posts.filter((p) => p.video_nr === nr);
     metingen = posts.filter((p) => p.gemeten).flatMap((p) => [3, 2, 1, 0].map((t) => ({ id: p.id, dag: plusDagen(dagNL(), -t), weergaven: Math.round(p.weergaven * (1 - t * 0.2)) })));
   } else {
-    const p = await sb.from("stat_posts").select("*").eq("video_nr", nr).order("geplaatst");
+    const p = lijst ? { data: lijst } : await sb.from("stat_posts").select("*").eq("video_nr", nr).order("geplaatst");
     if (p.error || !p.data.length) return null;
     posts = p.data;
     const d = await sb.from("stat_posts_dag").select("id,dag,weergaven").in("id", posts.map((x) => x.id)).order("dag");
@@ -605,6 +606,46 @@ async function videoCijfers(nr) {
     dagen.length ? el("h2", {}, "Nieuwe weergaven per dag") : null,
     dagen.length ? el("table", { class: "vergelijk" }, kop("Dag", true), el("tbody", {}, dagen.map((d) => rij(korteDag(d), (pf) => (pf ? groei[d][pf] ?? null : Object.values(groei[d]).reduce((a, b) => a + b, 0)))))) : null,
     el("p", { class: "uitleg" }, gemeten ? `Laatst gemeten ${datum(gemeten)}. Een nieuwe video begint soms op 0: de eerste cijfers komen later.` : "Nog geen cijfers. Die komen kort na het plaatsen."));
+}
+
+// ---------- weergaven: elke geplaatste video, nieuwste eerst; tik erop voor het aantal ----------
+const somVan = (lijst, k) => { const w = lijst.filter((p) => p[k] != null); return w.length ? w.reduce((s, p) => s + p[k], 0) : null; };
+async function geplaatsteVideos() {
+  const st = await laadStatistieken().catch(() => null);
+  if (!st) return null;
+  const groepen = {};
+  for (const p of st.posts) (groepen[p.video_nr || eersteRegel(p.tekst).slice(0, 60) || p.id] ||= []).push(p);
+  for (const v of videos) if (v.status === "online") groepen[v.nr] ||= []; // staat online, maar er zijn nog geen cijfers
+  return Object.entries(groepen).map(([sleutel, posts]) => ({ sleutel, posts, video: videos.find((v) => v.nr === sleutel) || null, op: posts.map((p) => p.geplaatst).sort()[0] || "" }))
+    .map((g) => ({ ...g, titel: g.video?.titel || (g.posts[0] ? videoNaam(g.posts[0]) : g.sleutel), weergaven: somVan(g.posts, "weergaven") }))
+    .sort((a, b) => b.op.localeCompare(a.op));
+}
+async function weergavenScherm(sleutel, actueel) {
+  const lijst = await geplaatsteVideos();
+  if (!actueel()) return;
+  if (!lijst) return toon(el("a", { class: "terug", href: "#/" }, "‹ Start"), el("p", { class: "leeg" }, "De weergaven laden niet. Probeer het zo nog een keer."));
+  if (!sleutel) return toon(el("a", { class: "terug", href: "#/" }, "‹ Start"), el("h1", {}, "Weergaven"),
+    el("p", { class: "uitleg" }, "Al je geplaatste video's, de nieuwste eerst. Tik op een video voor de aantallen."),
+    lijst.length ? el("div", { class: "weergaven" }, lijst.map((g) => el("a", { class: "kaart", href: `#/weergaven/${encodeURIComponent(g.sleutel)}` },
+      posters[g.sleutel] ? el("img", { src: posters[g.sleutel], alt: "" }) : el("div", { class: "geen" }),
+      el("div", { class: "tekst" },
+        el("span", { class: "soort" }, g.op ? `Geplaatst ${datum(g.op)}` : "Online"),
+        el("span", { class: "titel" }, g.titel),
+        el("span", { class: "aantal" }, g.weergaven == null ? "Nog geen cijfers" : `${getal(g.weergaven)} weergaven`))))) : el("p", { class: "leeg" }, "Er is nog niets geplaatst."));
+  const g = lijst.find((x) => x.sleutel === sleutel);
+  const terug = el("a", { class: "terug", href: "#/weergaven" }, "‹ Weergaven");
+  if (!g) return toon(terug, el("p", { class: "leeg" }, "Deze video is niet gevonden."));
+  const cijfers = g.posts.length ? await videoCijfers(null, g.posts).catch(() => null) : null;
+  if (!actueel()) return;
+  toon(terug, el("h1", {}, g.titel),
+    el("p", { class: "groot-getal" }, getal(g.weergaven), el("span", {}, " weergaven")),
+    g.posts.length ? el("div", { class: "tegels" }, Object.keys(STAT_PLATFORM).map((pf) => {
+      const p = g.posts.filter((x) => x.platform === pf);
+      return el("div", { class: "tegel" }, el("span", { class: "tegel-kop" }, platformStip(pf), pfNaam(pf)),
+        el("span", { class: "tegel-getal" }, p.length ? getal(somVan(p, "weergaven")) : "–"),
+        el("span", { class: "tegel-label" }, p.length ? "weergaven" : "niet geplaatst"));
+    })) : el("p", { class: "leeg" }, "Van deze video zijn nog geen cijfers."),
+    cijfers, g.video ? el("a", { class: "link", href: `#/video/${g.video.nr}` }, "Bekijk de video") : null);
 }
 
 async function videoScherm(nr, actueel = () => true) {
@@ -1345,6 +1386,7 @@ async function route({ blijf = false } = {}) {
   else if ((m = h.match(/^#\/concept\/(\d+)$/))) conceptScherm(m[1]);
   else if (h === "#/nummers") nummersScherm();
   else if (h === "#/aanvragen") aanvraagScherm();
+  else if ((m = h.match(/^#\/weergaven(?:\/(.+))?$/))) await weergavenScherm(m[1] ? decodeURIComponent(m[1]) : null, actueel);
   else if (h === "#/statistieken") await statistiekScherm(actueel);
   else startScherm();
   if (blijf) return; // zelfde scherm, alleen ververst: niet naar boven springen
