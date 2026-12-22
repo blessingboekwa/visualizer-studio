@@ -7,7 +7,7 @@
 // - weekrapport()   samenvatting van de afgelopen 7 dagen (--rapport week)
 //
 // Buffer telt één keer per dag. Vaker ophalen maakt de cijfers niet verser; de rapporten zeggen
-// daarom altijd tot wanneer ze lopen. Volgers geeft Buffer niet.
+// daarom altijd tot wanneer ze lopen. Volgers geeft Buffer niet; die komen uit volgers.mjs.
 
 import { NAAM, hoortBij, leesIds, maakBuffer } from "./buffer.mjs";
 import { eersteRegel } from "./studio.mjs";
@@ -105,16 +105,28 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
         gemeten: (p.metrics && p.metricsUpdatedAt) || null, opgehaald: nu,
       };
     });
-    const dagRijen = postRijen.filter((r) => r.gemeten).map((r) => ({ id: r.id, dag: dagNL(r.gemeten), ...Object.fromEntries(TELLERS.map((k) => [k, r[k]])) }));
+    // Is er al een versere meting (volgers.mjs meet vaker), dan blijft die staan.
+    const vers = Object.fromEntries((await alles(`stat_posts?select=id,gemeten,${TELLERS.join(",")}&order=id`)).map((r) => [r.id, r])), ouder = new Set();
+    for (const r of postRijen) {
+      const v = vers[r.id];
+      if (!v?.gemeten || (r.gemeten && Date.parse(r.gemeten) >= Date.parse(v.gemeten))) continue;
+      ouder.add(r.id);
+      for (const k of ["gemeten", ...TELLERS]) r[k] = v[k] ?? null;
+    }
+    const dagRijen = postRijen.filter((r) => r.gemeten && !ouder.has(r.id)).map((r) => ({ id: r.id, dag: dagNL(r.gemeten), ...Object.fromEntries(TELLERS.map((k) => [k, r[k]])) }));
     await upsert("stat_posts", postRijen);
     await upsert("stat_posts_dag", dagRijen);
 
-    // Per dag en platform, altijd uit alle bewaarde metingen: dan is het antwoord elke keer hetzelfde.
-    const metingen = await alles(`stat_posts_dag?select=id,dag,${TELLERS.join(",")}&order=dag,id`), bekend = await alles("stat_posts?select=id,platform,geplaatst&order=id");
-    await upsert("stat_accounts", droog ? [] : groeiPerDag(metingen, bekend));
+    await telDagen();
     await upsert("stat_status", [{ id: 1, opgehaald: nu, fout: null }]);
     log(`${droog ? "(droog) " : ""}Statistieken opgehaald: ${kanalen.length} accounts, ${postRijen.length} posts (${postRijen.filter((r) => r.video_nr).length} gekoppeld aan een video).`);
     return { accounts: kanalen.length, posts: postRijen.length };
+  }
+
+  async function telDagen() {
+    // Per dag en platform, altijd uit alle bewaarde metingen: dan is het antwoord elke keer hetzelfde.
+    const metingen = await alles(`stat_posts_dag?select=id,dag,${TELLERS.join(",")}&order=dag,id`), bekend = await alles("stat_posts?select=id,platform,geplaatst&order=id");
+    await upsert("stat_accounts", droog ? [] : groeiPerDag(metingen, bekend));
   }
 
   async function bewaarFout(err) {
@@ -143,7 +155,7 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
     const metVolgers = rijen.filter((r) => r.volgers != null);
     const volgersNu = metVolgers.at(-1)?.volgers ?? null;
     const volgersToen = metVolgers.filter((r) => r.dag < van).at(-1)?.volgers ?? metVolgers[0]?.volgers ?? null;
-    const laatsteDag = rijen.at(-1)?.dag || null; // de laatste dag waarop Buffer geteld heeft
+    const laatsteDag = rijen.filter((r) => r.weergaven != null).at(-1)?.dag || null; // de laatste dag waarop Buffer geteld heeft
     return { weergaven: som(van, tot), ervoor: plusDagen(van, -dagen) >= METEN_VANAF ? som(plusDagen(van, -dagen), plusDagen(van, -1)) : 0, volgersNu, volgersGroei: volgersNu != null && volgersToen != null ? volgersNu - volgersToen : null, laatsteDag };
   }
   // Dezelfde video op meerdere platforms samenvoegen.
@@ -225,5 +237,5 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
     return [`Weekrapport ${korteDag(van)} t/m ${korteDag(tot)}`, "", ...blokPeriode(d, van, tot, 7), "", voet(d.status)].join("\n");
   }
 
-  return { haalOp, bewaarFout, overzicht, dagrapport, weekrapport };
+  return { haalOp, telDagen, bewaarFout, overzicht, dagrapport, weekrapport };
 }

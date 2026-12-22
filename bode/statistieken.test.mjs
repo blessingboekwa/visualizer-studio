@@ -72,3 +72,10 @@ test("staat het ingestelde account niet in Buffer, dan niets ophalen en dat zegg
   const o = opzet({ posts: [], accounts: { tiktok: "bestaatniet" } });
   await assert.rejects(o.stats.haalOp(), /staan niet in Buffer/); assert.deepEqual(o.bewaard, {});
 });
+
+test("een versere meting wordt niet overschreven door de dagtelling van Buffer", async () => {
+  const o = opzet({ posts: [{ id: "p1", text: "x", channelService: "tiktok", sentAt: om(1), metrics: cijfers(0, 0), metricsUpdatedAt: om(1, 10) }] });
+  o.bewaard.stat_posts = [{ id: "p1", platform: "tiktok", geplaatst: om(1), weergaven: 210, likes: 9, gemeten: om(0, 8) }];
+  await o.stats.haalOp();
+  assert.deepEqual([o.bewaard.stat_posts[0].weergaven, o.bewaard.stat_posts[0].gemeten], [210, om(0, 8)]); assert.equal(o.bewaard.stat_posts_dag, undefined);
+});

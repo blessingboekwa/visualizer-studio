@@ -21,7 +21,7 @@ idee aanvragen, Claude schrijft een concept, Blessing keurt goed, de laptop bouw
 4. **Concept in plaats van script.** Het concept beschrijft de setting, het verschil met eerdere video's, het stuk muziek, de tekst in beeld en de caption. Goedkeuren is het akkoord om te bouwen en te renderen.
 5. **Claude voert zelf niets uit.** Hij schrijft alleen in de map van die ene video en dat ene thema. De code rendert de stills, stuurt fouten en beelden terug naar Claude, en rendert daarna de hele video.
 6. **Alleen korte video's automatisch** (8 tot 60 seconden, staand). Een heel nummer renderen blijft voorlopig iets voor een gewone Claude Code-sessie in `C:\Users\b.boekwa\visualizer`.
-7. **Geen Composio.** Dat hangt aan de Jij regelt 't-accounts. Cijfers komen via Buffer, ongeveer één keer per dag en zonder volgers.
+7. **Composio alleen voor het aantal volgers.** Buffer geeft dat niet. Weergaven en posten blijven via Buffer lopen. In hetzelfde Composio-account staan de accounts van Jij regelt 't: deze studio leest alleen de alias "muziek" en controleert de naam, de andere studio leest alleen accounts die "jijregelt..." heten.
 8. **YouTube doet mee** naast TikTok en Instagram. Liggende video's kunnen alleen naar YouTube.
 9. **Liedjes toevoegen kan op drie manieren:** in de app (tot 50 MB), via Hermes in Telegram (tot 20 MB) en via de map `visualizer\audio` (geen limiet). Er wordt altijd gevraagd of het een nieuw liedje is of een nieuwe versie van een bestaand nummer. Nieuwe video's gebruiken de nieuwste versie; bestaande video's houden de oude.
 
@@ -50,6 +50,7 @@ Zie `docs/installatie.md`. In het kort: gratis Buffer-account met de drie muziek
 - [x] Twee Hermes-rapporten; ze blijven stil tot de muziekaccounts gekoppeld zijn
 - [x] Muziekaccounts gekoppeld in Buffer en door Blessing bevestigd; cijfers van de oude video's komen binnen
 - [x] Werkwijze en feiten per nummer op één plek, gebruikt door Hermes, de studio en Claude Code; Covenant toegevoegd
+- [ ] Inloggen voor de volgers met `Volgers koppelen.cmd` (Blessing)
 - [ ] De eerste echte post via Buffer (Blessing plant hem in de app in)
 - [ ] Video 07 (Sneeuwbol) staat in de studio op Online, maar Buffer kent er geen post van: navragen
 - [ ] Toegangsregels testen met `supabase/proef-toegang.sql` (Supabase vroeg om opnieuw in te loggen). Inloggen, lezen en meldingen aanzetten zijn met het echte account gelukt

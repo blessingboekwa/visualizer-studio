@@ -23,6 +23,7 @@
 //   node bode.mjs --rapport dag|week [--vernieuw]
 //                              dagrapport (gisteren geplaatst) of weekrapport (voor Telegram)
 //   node bode.mjs --koppel           sleutel van Buffer invoeren en de muziekaccounts bevestigen (dubbelklik: Muziekaccounts koppelen.cmd)
+//   node bode.mjs --koppel-volgers   inloggen voor het aantal volgers (dubbelklik: Volgers koppelen.cmd)
 //   node bode.mjs --accounts [vast]  welke accounts in Buffer gekoppeld zijn, en of de sleutel alles mag wat nodig is;
 //                                    "vast" legt ze vast als de accounts waarop gepost mag worden
 //   node bode.mjs --opruimen         ruim oude bekijkversies in de opslag op (gebeurt ook elke dag vanzelf)
@@ -44,6 +45,7 @@ import { maakOpruimer } from "./opslag.mjs";
 import { maakPoster } from "./posten.mjs";
 import { isStoring } from "./rij.mjs";
 import { maakStatistieken } from "./statistieken.mjs";
+import { maakVolgers } from "./volgers.mjs";
 import { faseTekst, leesOver, onthoud, vergeet, watWeten, zetOver } from "./weten.mjs";
 import { ENVPAD, HIER, LOCK, POORT, SOORTEN, STAATMAP, klok, leesInstellingen, maakApi, maakLog, maakStaat } from "./studio.mjs";
 
@@ -71,14 +73,15 @@ const meld = maakMelder(cfg, log, droog);
 const werk = maakBijwerker({ cfg, api, rest, haalBestand, log, meld, droog, media });
 const planRonde = maakPoster({ cfg, rest, log, meld, droog });
 const stats = maakStatistieken({ cfg, rest, log, droog });
+const volgers = maakVolgers({ cfg, rest, log, droog });
 const ruimOp = maakOpruimer({ cfg, api, rest, log, droog });
 const gekoppeld = cfg.bufferSleutel ? Object.entries(cfg.bufferAccounts) : []; // [platform, naam]
 
 // ---------- elke minuut ----------
-// Vier keer per dag de statistieken ophalen (Buffer telt één keer per dag). Mislukt het, dan over een uur opnieuw.
+// Elke drie uur de statistieken ophalen: Buffer telt één keer per dag, maar zo staat een nieuwe video er snel bij. Mislukt het, dan over een uur opnieuw.
 async function statRonde(staat) {
   if (!gekoppeld.length) return;
-  if (Date.now() - (staat.statPoging || 0) < (staat.statFout ? UUR : 6 * UUR)) return;
+  if (Date.now() - (staat.statPoging || 0) < (staat.statFout ? UUR : 3 * UUR)) return;
   staat.statPoging = Date.now();
   try {
     await stats.haalOp();
@@ -88,6 +91,27 @@ async function statRonde(staat) {
     log(`Statistieken: ${err.message}`);
     await stats.bewaarFout(err);
   }
+}
+// Vier keer per dag het aantal volgers (Composio). Na de cijfers van Buffer, zodat een fout in de app blijft staan.
+async function volgersRonde(staat) {
+  if (!gekoppeld.length || !cfg.composioSleutel) return;
+  if (Date.now() - (staat.volgersPoging || 0) < (staat.volgersFout ? UUR : 6 * UUR)) return;
+  staat.volgersPoging = Date.now();
+  try {
+    await volgers.haalOp();
+    staat.volgersFout = false;
+  } catch (err) {
+    staat.volgersFout = true;
+    log(err.message);
+    await stats.bewaarFout(err);
+  }
+}
+// Elke twee uur verse cijfers per video. Niet vaker: Jij regelt 't deelt dezelfde 10.000 gratis verzoeken per maand.
+async function verseCijfers() { try { await volgers.haalVideos(); } finally { await stats.telDagen(); } } // ook als één platform hapert
+async function versRonde(staat) {
+  if (!gekoppeld.length || !cfg.composioSleutel || Date.now() - (staat.versPoging || 0) < 2 * UUR) return;
+  staat.versPoging = Date.now();
+  await verseCijfers();
 }
 async function opslagRonde(staat) {
   if (Date.now() - (staat.opgeruimd || 0) < DAG) return;
@@ -108,7 +132,7 @@ async function ronde() {
     // Eerst wat snel moet; daarna het zware werk. Gaat er één ding mis, dan gaat de rest gewoon door.
     for (const [naam, doe] of [
       ["Ontvangen", () => werk.ontvang()], ["Posten", planRonde], ["Nummers", () => werk.nummers(staat)], ["Video's", () => werk.videos(staat)],
-      ["Meldingen", () => werk.meldKlaar(staat)], ["Statistieken", () => statRonde(staat)], ["Opruimen", () => opslagRonde(staat)],
+      ["Meldingen", () => werk.meldKlaar(staat)], ["Statistieken", () => statRonde(staat)], ["Volgers", () => volgersRonde(staat)], ["Verse cijfers", () => versRonde(staat)], ["Opruimen", () => opslagRonde(staat)],
     ]) {
       try { await doe(); } catch (err) {
         if (isStoring(err.message)) throw err;
@@ -269,7 +293,7 @@ async function toonStatistieken() {
   if (rapport !== null && !["dag", "week"].includes(rapport)) stop("Gebruik: --rapport dag of --rapport week");
   if (!gekoppeld.length) return console.log("Er zijn nog geen cijfers: de muziekaccounts zijn nog niet gekoppeld in Buffer.");
   if (heeft("--vernieuw")) {
-    try { await stats.haalOp(); } catch (err) {
+    try { await stats.haalOp(); if (cfg.composioSleutel) await verseCijfers(); } catch (err) {
       log(`Statistieken: ${err.message}`);
       console.log("Nieuwe cijfers ophalen lukte niet; dit zijn de laatst bewaarde.\n");
     }
@@ -302,6 +326,7 @@ const OPDRACHTEN = {
   "--vergeet": vastleggen(() => vergeet(cfg.project, waarde("--vergeet"), waarde("--nummer"))),
   "--telegram-koppel": koppelTelegram, "--push-sleutels": maakPushSleutels, "--statistieken": toonStatistieken, "--rapport": toonStatistieken, "--accounts": toonAccounts,
   "--koppel": () => koppelAccounts({ sleutel: cfg.bufferSleutel, zetInEnv }),
+  "--koppel-volgers": () => volgers.koppel({ naKoppelen: verseCijfers }),
   "--opruimen": async () => { const r = await ruimOp(); console.log(`In gebruik: ${r.mb} MB van ongeveer 1000 MB.`); },
   "--test-melding": async () => console.log((await meld({ titel: "Test vanuit de visualizer studio", tekst: "Meldingen werken." })) ? "Testmelding verstuurd." : "Niet verstuurd."),
 };

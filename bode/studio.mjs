@@ -40,8 +40,15 @@ export function leesInstellingen() {
     vapidPubliek: env.VAPID_PUBLIEK || null,
     vapidPrive: env.VAPID_PRIVE || null,
     bufferSleutel: ingevuld(env.BUFFER_API_KEY),
+    composioSleutel: leesComposio(env.COMPOSIO_ENV),
     bufferAccounts: leesAccounts(env.BUFFER_ACCOUNTS),
   };
+}
+
+// Voor de volgers. De sleutel staat op één plek: in de .env van de Jij regelt 't studio. Tests lezen hem nooit.
+function leesComposio(ander) {
+  if (process.env.STUDIO_ENV && !ander) return null;
+  try { return ingevuld(readFileSync(resolve(HIER, ander || "../../jijregelt-studio/bode/.env"), "utf8").match(/^\s*COMPOSIO_API_KEY\s*=\s*["']?([^"'\s]+)/m)?.[1]); } catch { return null; }
 }
 
 // "tiktok:naam, instagram:naam, youtube:naam" -> { tiktok: "naam", ... }. Zonder deze lijst plaatst de bode nergens iets.

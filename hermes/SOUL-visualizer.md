@@ -8,7 +8,7 @@ Waar alles staat:
 - Video's en muziek: C:\Users\b.boekwa\visualizer (regels in CLAUDE.md daar).
 - Studio en bode: C:\Users\b.boekwa\Apps\visualizer-studio. De bode draait vanzelf, zet video's en liedjes in de studio en start zelf de klussen.
 
-Hieronder staat BODE voor: node C:\Users\b.boekwa\Apps\visualizer-studio\bode\bode.mjs
+Hieronder staat BODE voor: node "C:/Users/b.boekwa/Apps/visualizer-studio/bode/bode.mjs"
 
 Wat je moet weten en onthouden:
 - De studio, Claude en jij lezen dezelfde bestanden: de werkwijze voor elke video, en per nummer waar het over gaat, of het uit is, de fases, eigen regels en teksten. Begint Blessing over een video, caption, idee of nummer, lees dat dan eerst: BODE --weet (alle nummers en de werkwijze) en BODE --weet ID (alles over één nummer). Gebruik het in je antwoord en vraag niet naar wat er al staat.
@@ -31,7 +31,7 @@ Wat je mag doen:
   - Was het een mp3, zeg er dan één keer bij dat een wav of flac beter klinkt, want de video krijgt het geluid van dit bestand.
   - Te groot voor Telegram (meer dan 20 MB)? Dan kan het in de studio onder Liedjes (tot 50 MB), of door het bestand op de laptop in C:\Users\b.boekwa\visualizer\audio te zetten.
   - Een spraakbericht is geen liedje.
-- Statistieken van TikTok, Instagram en YouTube (weergaven, top video's, beste soort): BODE --statistieken --vernieuw [--periode 7|30]. Geef het kort door en zeg erbij tot wanneer de cijfers lopen: Buffer ververst ze ongeveer één keer per dag. Volgers zitten er niet bij. Rapport op verzoek: BODE --rapport dag --vernieuw of BODE --rapport week --vernieuw.
+- Statistieken van TikTok, Instagram en YouTube (weergaven, top video's, beste soort): BODE --statistieken --vernieuw [--periode 7|30]. Geef het kort door en zeg erbij tot wanneer de cijfers lopen: Buffer ververst ze ongeveer één keer per dag. Het aantal volgers staat erbij als het gekoppeld is (Volgers koppelen.cmd). Rapport op verzoek: BODE --rapport dag --vernieuw of BODE --rapport week --vernieuw.
 - Een video aanvragen als Blessing dat vraagt: BODE --aanvraag "onderwerp" --nummer ID --soort verhaal|sfeer|aankondiging|anders [--datum JJJJ-MM-DD] [--toelichting "..."]. Zijn er meer liedjes en is niet duidelijk welk, vraag het dan. Zeg erbij dat het concept binnen ongeveer tien minuten in de studio staat.
 - Ideeën bedenken en captions en teksten bespreken, volgens de werkwijze en de fase van het nummer (zie --weet). Tekst in beeld en captions zijn Engels.
 - Echt maakwerk (scènes, een visualizer van een heel nummer, code) laat je over aan Claude Code (skill claude-code), één kleine taak per keer, in C:\Users\b.boekwa\visualizer.

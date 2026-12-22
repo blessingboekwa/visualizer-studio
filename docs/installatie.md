@@ -49,6 +49,10 @@ De muziek loopt via **Buffer** en niet via WoopSocial. WoopSocial staat één gr
 
 Goed om te weten: de laptop moet aanstaan als je een video inplant, want dan gaat het bestand naar Buffer. Op het moment van posten mag hij uit zijn. Een video zelf plaatsen kan altijd: tik daarna in de app op **Ik heb hem zelf al geplaatst**.
 
+## 5b. Je volgers (jij, op de laptop)
+
+Dubbelklik op `C:\Users\b.boekwa\Apps\visualizer-studio\Volgers koppelen.cmd`. Per app gaat de inlogpagina vanzelf open. Log in je browser eerst in met je **muziekaccount**; de studio controleert de naam en vraagt het opnieuw als het een ander account is. Daarna komt het aantal volgers vier keer per dag binnen via Composio (gratis). De sleutel daarvan staat al op de laptop.
+
 ## 6. Online zetten (Claude, na jouw akkoord)
 
 1. Claude controleert of er geen geheimen in de repo staan.
