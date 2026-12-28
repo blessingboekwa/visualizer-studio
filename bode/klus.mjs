@@ -110,8 +110,9 @@ async function zoekFeedback(alleenVoorrang, mag) {
 // Eerste vrije nummer, ook ten opzichte van de mappen op de laptop.
 async function vrijNummer() {
   const v = await rest("videos?select=nr"), c = await rest("concepten?select=nr&status=neq.vervangen");
+  const weg = await rest("verwijderd?select=nr").catch((err) => { if (/ 404 |PGRST205|42P01/.test(err.message)) return []; throw err; }); // verwijderde nummers nooit opnieuw gebruiken
   const mappen = ["videos", "themes"].flatMap((m) => { try { return readdirSync(join(cfg.project, m)); } catch { return []; } }).map((n) => n.match(/^(\d{1,3})-/)?.[1]).filter((n) => n && n !== "99");
-  return String(Math.max(9, ...[...v, ...c].map((x) => parseInt(x.nr, 10)).filter(Number.isFinite), ...mappen.map(Number)) + 1).padStart(2, "0");
+  return String(Math.max(9, ...[...v, ...c, ...weg].map((x) => parseInt(x.nr, 10)).filter(Number.isFinite), ...mappen.map(Number)) + 1).padStart(2, "0");
 }
 
 async function volgendeKlus(overgeslagen = new Set()) {

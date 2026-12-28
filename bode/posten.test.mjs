@@ -86,7 +86,7 @@ function opzet({ rij, video = {}, feedback = [], inBuffer = {}, stoor = () => un
     return doe(`post ${w.id}`, () => (inBuffer[w.id] ? goed({ post: { id: w.id, ...inBuffer[w.id] } }) : fout("NOT_FOUND")));
   };
   const media = {
-    zoek: () => master, hash: async () => hash, bekijk: async () => ({ mbit: 15, grootte: 25, fps: 60, duur: 20, formaat: v.formaat, ...info }),
+    zoek: () => master, hash: async () => hash, bekijk: async () => ({ mbit: 12, grootte: 25, fps: 60, duur: 20, formaat: v.formaat, ...info }),
     maakLichter: async (_pad, _uit, _info, doel) => { versies.push(doel); return LICHT; },
   };
   const planRonde = maakPoster({ cfg: { bufferSleutel: "geheim", out: MAP, bufferAccounts: leesAccounts(accounts) }, rest, log: () => {}, meld: async (m) => { meldingen.push(m); return true; }, haal, media, wacht: async () => {}, stuk: 10 });
@@ -176,18 +176,17 @@ test("YouTube: zonder titel niet; langer dan drie minuten of liggend is geen Sho
     await o.ronde(); assert.equal(o.gemaakt[0].metadata.youtube.type, type);
   }
 });
-test("te zwaar: Instagram krijgt een lichtere versie, en boven 1 GB alle platforms", async () => {
-  const o = opzet({ rij: { status: "nieuw", platforms: ["tiktok", "instagram"] }, info: { mbit: 33 } });
+test("te zwaar: eerst zelf lichter maken, zodat Buffer het niet nog eens samenperst", async () => {
+  const licht = opzet({ rij: { status: "nieuw", platforms: ALLE, youtube_titel: "Lied" }, info: { mbit: 12 } });
+  await licht.ronde(); assert.deepEqual(licht.versies, []); assert.equal(licht.uploads.length, 1); // licht genoeg: het echte bestand
+  const o = opzet({ rij: { status: "nieuw", platforms: ALLE, youtube_titel: "Lied" }, info: { mbit: 33 } });
   await o.ronde();
-  assert.deepEqual(o.versies, ["instagram"]);
-  assert.deepEqual(o.gemaakt.map((g) => g.assets[0].video.id), ["bestand1", "bestand2"]);
-  assert.deepEqual(o.uploads.map((u) => u.binnen), ["0123456789ABCDEFGHIJKLMNO", "licht"]);
-  const alleen = opzet({ rij: { status: "nieuw", platforms: ["instagram"] }, info: { mbit: 33 } });
-  await alleen.ronde(); assert.deepEqual(alleen.uploads.map((u) => u.binnen), ["licht"]); // het zware bestand gaat niet voor niets mee
-  const heel = opzet({ rij: { status: "nieuw", platforms: ALLE, youtube_titel: "Lied" }, info: { mbit: 71, grootte: 1.4e9, duur: 156 } });
-  await heel.ronde(); assert.deepEqual(heel.versies, ["groot", "instagram"]); assert.equal(heel.uploads.length, 2);
-  assert.equal(postMbit("instagram", 20), 22); // kort: de grens van Instagram zelf
-  assert.ok((postMbit("instagram", 156) + 0.128) * 156 / 8 <= 290 && (postMbit("groot", 240) + 0.32) * 240 / 8 <= 960); // lang: onder 300 MB en 1 GB
+  assert.deepEqual(o.versies, ["tiktok", "instagram"]); // YouTube houdt het echte bestand
+  assert.deepEqual(o.uploads.map((u) => u.binnen), ["licht", "licht", "0123456789ABCDEFGHIJKLMNO"]);
+  const heel = opzet({ rij: { status: "nieuw", platforms: ["youtube"], youtube_titel: "Lied" }, info: { mbit: 71, grootte: 1.4e9, duur: 156 } });
+  await heel.ronde(); assert.deepEqual(heel.versies, ["groot"]);
+  assert.equal(postMbit("instagram", 20), 12.5); // kort: onder de grens van Buffer
+  assert.ok((postMbit("instagram", 240) + 0.128) * 240 / 8 <= 290 && (postMbit("groot", 240) + 0.32) * 240 / 8 <= 960); // lang: onder 300 MB en 1 GB
 });
 test("liggend gaat alleen naar YouTube", async () => {
   const o = opzet({ rij: { status: "nieuw", platforms: ["tiktok"] }, video: { formaat: "liggend" } });

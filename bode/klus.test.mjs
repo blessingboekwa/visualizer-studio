@@ -176,6 +176,14 @@ async function studio(t) {
 }
 
 describe("van aanvraag tot video", { concurrency: 3 }, () => {
+  test("het nummer van een verwijderde video wordt niet opnieuw gebruikt", async (t) => {
+    const o = await studio(t);
+    o.nep.voeg("verwijderd", { nr: "40", titel: "Weg" });
+    o.nep.voeg("aanvragen", { onderwerp: "Een lantaarn", soort: "verhaal", nummer: "kerst", status: "ontvangen" });
+    const uit = await o.klus();
+    assert.equal(o.db.concepten[0]?.nr, "41", uit);
+  });
+
   test("concept, afwijzen, aanpassen, video, en feedback op beeld, tekst en caption", async (t) => {
     const o = await studio(t), a = o.nep.voeg("aanvragen", { onderwerp: "Een lantaarn", soort: "verhaal", nummer: "kerst", toelichting: "Rustig graag", status: "ontvangen" });
     o.zet("eerst-fout"); // het eerste concept is te kort en de eerste shader stuk: allebei moet hij zelf herstellen

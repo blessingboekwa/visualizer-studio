@@ -9,6 +9,11 @@ begin
   insert into public.videos (nr, titel, caption, versie, status, formaat) values
     ('997', 'PROEF', 'x', 1, 'wacht', 'staand'), ('998', 'PROEF', 'x', 1, 'online', 'staand'), ('999', 'PROEF', 'x', 1, 'wacht', 'staand');
   insert into public.concepten (titel, tekst) values ('PROEF', 'x');
+  -- Voor "video verwijderen": 994 mag weg, 995 is ingepland, 996 heeft feedback waar Claude mee bezig is.
+  insert into public.videos (nr, titel, caption, versie, status, formaat) values
+    ('994', 'PROEF', 'x', 1, 'wacht', 'staand'), ('995', 'PROEF', 'x', 1, 'goedgekeurd', 'staand'), ('996', 'PROEF', 'x', 1, 'wacht', 'staand');
+  insert into public.inplanningen (video_nr, versie, tijd, platforms, tiktok_modus, caption, status) values ('995', 1, now() + interval '1 day', array['tiktok'], 'direct', 'x', 'ingepland');
+  insert into public.feedback (video_nr, versie, over, tijdstip_s, tekst, status) values ('996', 1, 'video', 1, 'PROEF', 'bezig');
   insert into public.aanvragen (onderwerp, soort, fout) values ('PROEF fout', 'sfeer', 'stuk');
   foreach tabel in array array['nummers','nummer_uploads','videos','aanvragen','concepten','feedback','inplanningen','bode_status','stat_accounts','stat_posts','stat_posts_dag','stat_status'] loop
     proeven := proeven || array['mij', 'lezen ' || tabel, 'select * from public.' || tabel, 'L']
@@ -54,7 +59,14 @@ begin
     || array['vreemd', 'meldingen aan', 'insert into public.push_abonnementen (endpoint, p256dh, auth) values (''https://proef.invalid/2'', ''x'', ''x'')', 'X']
     || array['anon', 'aanvraag', 'insert into public.aanvragen (onderwerp, soort) values (''PROEF'', ''sfeer'')', 'X']
     || array['anon', 'op online zetten', 'select public.markeer_online(''997'')', 'X']
-    || array['anon', 'video''s bekijken', 'select 1 from storage.objects', '0'];
+    || array['anon', 'video''s bekijken', 'select 1 from storage.objects', '0']
+    || array['vreemd', 'video verwijderen', 'select public.verwijder_video(''994'')', 'X']
+    || array['anon', 'video verwijderen', 'select public.verwijder_video(''994'')', 'X']
+    || array['mij', 'rechtstreeks wissen', 'delete from public.videos where nr = ''994''', 'X']
+    || array['mij', 'ingeplande video verwijderen', 'select public.verwijder_video(''995'')', 'X']
+    || array['mij', 'video verwijderen tijdens aanpassen', 'select public.verwijder_video(''996'')', 'X']
+    || array['mij', 'video verwijderen', 'select public.verwijder_video(''994'')', '1']
+    || array['mij', 'video is weg', 'select 1 from public.videos where nr = ''994''', '0'];
   for i in 0 .. (array_length(proeven, 1) / 4 - 1) loop
     t := proeven[i * 4 + 1 : i * 4 + 4];
     begin

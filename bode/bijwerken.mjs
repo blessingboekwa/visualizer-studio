@@ -10,6 +10,7 @@ import { extname, join } from "node:path";
 import { bekijk, geluidInfo, hashVan, maakPoster, maakPreview } from "./media.mjs";
 import { leesNummers, voegNummerToe } from "./nummers.mjs";
 import { isStoring } from "./rij.mjs";
+import { maakVerwijderaar } from "./verwijderen.mjs";
 import { LOCK, klok } from "./studio.mjs";
 
 const PATCH = (velden) => ({ method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(velden) });
@@ -138,6 +139,7 @@ export function maakBijwerker({ cfg, api, rest, haalBestand, log, meld, droog, m
   }
 
   // ---------- video's ----------
+  const verwijder = maakVerwijderaar({ out: cfg.out, api, rest, log, droog });
   async function upload(pad, bestand, type) {
     await api(`/storage/v1/object/videos/${pad}`, { method: "POST", minuten: 15, headers: { "Content-Type": type, "x-upsert": "true", "Cache-Control": "max-age=3600" }, body: readFileSync(bestand) });
   }
@@ -179,11 +181,12 @@ export function maakBijwerker({ cfg, api, rest, haalBestand, log, meld, droog, m
     return true;
   }
   async function videos(staat) {
-    if (existsSync(LOCK)) return 0; // er loopt een klus: die schrijft misschien net een video of caption
+    const bezig = existsSync(LOCK), verwijderd = await verwijder({ bezig }); // eerst wissen wat in de app is verwijderd
+    if (bezig) return 0; // er loopt een klus: die schrijft misschien net een video of caption
     const db = await rest("videos?select=nr,titel,caption,youtube_titel,versie,status,bestand_hash,soort,nummer");
     // De eerste keer staan er alleen video's van vóór de studio: geen rij meldingen sturen.
-    if (!db.length) staat.eersteImport = true;
-    const m = media.lees(), lokaal = lokaleVideos(cfg.out);
+    if (!db.length && !verwijderd.size) staat.eersteImport = true;
+    const m = media.lees(), lokaal = lokaleVideos(cfg.out).filter((v) => !verwijderd.has(v.nr));
     let veranderd = 0;
     try {
       for (const lv of lokaal) {

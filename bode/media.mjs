@@ -65,10 +65,12 @@ export async function maakPreview(pad, uit, info, deel = 1) {
 
 export const maakPoster = (pad, uit, s) => ffmpeg(["-ss", String(Math.max(0, s)), "-i", pad, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "3", uit]);
 
-// Instagram neemt hooguit 25 Mbit/s en 300 MB aan, met geluid tot 128 kbit/s; de video's zitten daar meestal boven.
-// Buffer neemt hooguit 1 GB per video aan ("groot"): dat raakt alleen de visualizers van een heel nummer.
-export const teZwaarVoorInstagram = (info) => info.mbit > 24 || info.grootte > 290e6;
-const LICHTER = { instagram: { mb: 285, mbit: 22, geluid: 128 }, groot: { mb: 950, mbit: 50, geluid: 320 } };
+// Buffer perst video's boven ongeveer 15 Mbit/s zelf nog eens samen, en daarna doet het platform dat weer: dan wordt het
+// onscherp. Daarom maken we zwaardere video's voor TikTok en Instagram hier zelf in één keer lichter.
+// Instagram neemt daarnaast hooguit 300 MB aan, met geluid tot 128 kbit/s.
+// Buffer neemt hooguit 1 GB per video aan ("groot"): dat raakt alleen de visualizers van een heel nummer op YouTube.
+export const moetLichter = (info, platform) => info.mbit > 14 || (platform === "instagram" && info.grootte > 290e6);
+const LICHTER = { instagram: { mb: 285, mbit: 12.5, geluid: 128 }, tiktok: { mb: 950, mbit: 12.5, geluid: 320 }, groot: { mb: 950, mbit: 50, geluid: 320 } };
 export const postMbit = (doel, duur) => Math.min(LICHTER[doel].mbit, (LICHTER[doel].mb * 8) / duur - LICHTER[doel].geluid / 1000);
 export async function maakLichter(pad, uit, info, doel) {
   const mbit = `${postMbit(doel, info.duur).toFixed(2)}M`;

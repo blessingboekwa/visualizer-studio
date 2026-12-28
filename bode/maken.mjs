@@ -285,7 +285,9 @@ export function maakMaker({ PROJECT, UIT, log, claude, droog, anderSlot = ANDER_
     let goed = null, fout = null, sessie = null, antwoord = null, oordeel = "";
     for (let ronde = 1; ronde <= MAX_RONDES; ronde++) {
       stap(ronde === 1 ? (feedback ? "Claude verwerkt je feedback" : "Claude bouwt de scène") : fout ? "Claude herstelt een fout" : "Claude bekijkt de beelden en verbetert");
-      const a = await claude(vraag, { schrijven: rechten(map), minuten: ronde === 1 ? 45 : 25, sessie });
+      const a = await claude(vraag, { schrijven: rechten(map), minuten: ronde === 1 ? 45 : 25, sessie,
+        // Ronde 1 (bouw/verwerken) op Opus (zwaar maar creatief); controle-rondes op Sonnet (lichter voor de Pro-limiet).
+        model: ronde === 1 ? null : "sonnet" });
       sessie = a.sessie;
       antwoord ??= a.tekst;
       if (goed) { oordeel = a.tekst; log(`Ronde ${ronde - 1} (${map}): ${a.tekst.replace(/\s+/g, " ").slice(0, 220)}`); }

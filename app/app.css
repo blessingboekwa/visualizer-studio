@@ -1,8 +1,8 @@
-@font-face { font-family: "Space Grotesk"; src: url("fonts/SpaceGrotesk-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Space Grotesk"; src: url("fonts/SpaceGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Outfit"; src: url("fonts/Outfit-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Outfit"; src: url("fonts/Outfit-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 
 :root, .licht {
-  --bg: #FFFFFF; --card: #F4F1F8; --line: #D9D1E4; --text: #1E1433; --muted: #5E5373;
+  --bg: #F2EEF8; --card: #FFFFFF; --line: #D9D1E4; --text: #1E1433; --muted: #5E5373;
   --accent: #8A4B00; --kop: #1E1433; --field: #FFFFFF; --mis: #B3261E;
   --merk: #FFB84D; --op-merk: #1E1433; --goed: #9BE3A4;
   color-scheme: light;
@@ -14,7 +14,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-body { background: var(--bg); color: var(--text); font: 16px/1.45 "Space Grotesk", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--text); font: 16px/1.45 "Outfit", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -86,7 +86,7 @@ h2 .tel { font-weight: 400; color: var(--muted); font-size: 14px; }
 /* Inloggen */
 .inlog { max-width: 420px; display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .inlog label { font-size: 14px; color: var(--muted); }
-.inlog input { min-height: 52px; border-radius: 14px; border: 2px solid var(--line); background: var(--field); color: var(--text); font: 18px "Space Grotesk", sans-serif; padding: 0 14px; width: 100%; }
+.inlog input { min-height: 52px; border-radius: 14px; border: 2px solid var(--line); background: var(--field); color: var(--text); font: 18px "Outfit", sans-serif; padding: 0 14px; width: 100%; }
 .fout { color: var(--mis); font-size: 14px; margin: 0; }
 
 .melding { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 20px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 40px); z-index: 3; }
@@ -98,7 +98,7 @@ h2 .tel { font-weight: 400; color: var(--muted); font-size: 14px; }
 .kaart .geen.icoon { display: flex; align-items: center; justify-content: center; font-size: 22px; background: transparent; border: 2px dashed var(--line); }
 div.kaart { cursor: default; }
 .aanvraag-knop { display: flex; align-items: center; justify-content: center; margin-bottom: 18px; max-width: 520px; }
-textarea { width: 100%; min-height: 96px; resize: vertical; border-radius: 14px; border: 2px solid var(--line); background: var(--field); color: var(--text); padding: 10px 12px; font: 16px/1.45 "Space Grotesk", system-ui, sans-serif; }
+textarea { width: 100%; min-height: 96px; resize: vertical; border-radius: 14px; border: 2px solid var(--line); background: var(--field); color: var(--text); padding: 10px 12px; font: 16px/1.45 "Outfit", system-ui, sans-serif; }
 .concept { max-width: 640px; }
 .concept textarea#concepttekst { min-height: 340px; }
 .tabs { display: flex; background: var(--card); border-radius: 12px; padding: 4px; gap: 4px; }
@@ -239,3 +239,70 @@ a.top-link .top-titel { text-decoration: underline; text-decoration-color: var(-
 .inlog input[type="file"]::file-selector-button { font: inherit; font-weight: 700; min-height: 40px; padding: 0 14px; margin-right: 10px; border: 0; border-radius: 10px; background: var(--merk); color: var(--op-merk); }
 progress { width: 100%; height: 12px; accent-color: var(--accent); }
 @media (min-width: 900px) { .twee { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 32px; align-items: start; } }
+
+.knop.rand.gevaar { border-color: #B3261E; }
+.verwijder { margin-top: 24px; }
+.verwijder .blok { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- dashboard ---------- */
+body { font-size: 17px; }
+h1 { font-size: 26px; }
+.kaart, .blok { border-radius: 14px; }
+.knop { border-radius: 999px; }
+
+.menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: space-around; background: var(--card); border-top: 1px solid var(--line); padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px); }
+.menu a { flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border-radius: 14px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.menu a[aria-current="page"] { color: var(--text); background: var(--bg); }
+.menu:not([hidden]) ~ main { padding-bottom: calc(env(safe-area-inset-bottom) + 100px); }
+.menu:not([hidden]) ~ .melding { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+
+.legenda { flex-wrap: wrap; }
+.paneel { background: var(--card); border-radius: 28px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.paneel h2 { margin: 0; }
+.overzicht { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+.tegels.dash { grid-template-columns: repeat(2, 1fr); margin: 0; }
+.dash .tegel { border-radius: 28px; padding: 16px; color: #1E1433; min-width: 0; }
+.dash .tegel-sub { color: #1E1433; }
+.dash .tegel-getal { font-size: 34px; white-space: nowrap; }
+.merk-vlak { background: #FFB84D; }
+.blauw-vlak { background: #8FD0FF; }
+.paars-vlak { background: #E9C2FF; }
+.groen-vlak { background: #9BE3A4; }
+
+.week, .maand { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.weekkop { text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+.dagvak { min-height: 58px; padding: 4px 0; border: 2px solid transparent; border-radius: 14px; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.dagnaam, .dagtel { font-size: 11px; }
+.dagtel { min-height: 13px; font-weight: 700; }
+.dagnr { font-size: 17px; font-weight: 700; }
+.dagvak.gepland, .blokje.gepland { background: #FFB84D; color: #1E1433; }
+.dagvak.geplaatst, .blokje.geplaatst { background: #9BE3A4; color: #1E1433; }
+.dagvak.concept, .blokje.concept { background: #E9C2FF; color: #1E1433; }
+
+.dagvak.mislukt, .blokje.mislukt { background: #FF9FB2; color: #1E1433; }
+.dagvak.vandaag { border-color: var(--text); }
+.dagvak.gekozen { outline: 3px solid var(--text); outline-offset: 1px; }
+.blokje { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; }
+
+.maand-kop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.maand-kop h1 { text-transform: capitalize; }
+.maand-kop .rond { border-color: var(--line); color: var(--text); background: var(--card); font-size: 24px; }
+.samen { text-align: center; color: var(--muted); margin: 4px 0 14px; }
+.plan-raster { display: flex; flex-direction: column; gap: 18px; }
+.plan-raster h2::first-letter { text-transform: uppercase; }
+.upload { border-left: 6px solid #9BE3A4; }
+.upload.gepland { border-left-color: #FFB84D; }
+.upload.concept { border-left-color: #E9C2FF; }
+.upload.mislukt { border-left-color: #FF9FB2; }
+.uur { font-size: 18px; font-weight: 700; min-width: 56px; text-align: center; }
+
+@media (min-width: 900px) {
+  .menu { position: static; justify-content: center; gap: 8px; background: transparent; border: 0; padding: 14px 20px 0; }
+  .menu a { flex: 0 0 auto; max-width: none; flex-direction: row; gap: 8px; padding: 10px 18px; font-size: 15px; background: var(--card); }
+  .menu a[aria-current="page"] { background: #FFB84D; color: #1E1433; }
+  .menu:not([hidden]) ~ main { padding-bottom: 40px; }
+  .menu:not([hidden]) ~ .melding { bottom: 20px; }
+  .tegels.dash { grid-template-columns: repeat(4, 1fr); }
+  .plan-raster { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 24px; }
+  .dagvak { min-height: 80px; }
+}

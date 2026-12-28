@@ -33,7 +33,7 @@ Het is afgeleid van de Jij regelt 't studio, maar staat er helemaal los van: eig
 
 ## Goed om te weten
 
-- **Bekijkversie en echt bestand.** De echte video's zijn 60 MB of meer; de studio laat een verkleinde versie zien. Gepost wordt het echte bestand van de laptop, en alleen als dat precies de goedgekeurde versie is.
+- **Bekijkversie en echt bestand.** De echte video's zijn 60 MB of meer; de studio laat een verkleinde versie zien. Gepost wordt vanaf het echte bestand van de laptop, en alleen als dat precies de goedgekeurde versie is. Is dat zwaarder dan 14 Mbit/s, dan maakt de bode er voor TikTok en Instagram eerst zelf een versie van ongeveer 13 van, omdat Buffer het anders nog eens samenperst.
 - **Liedjes.** Toevoegen kan in de app (tot 50 MB), via Hermes in Telegram (tot 20 MB) of door een bestand in `visualizer\audio` te zetten (geen limiet). De video krijgt het geluid van dat bestand, dus liever wav of flac dan mp3. Een nieuwe versie wordt gebruikt voor nieuwe video's; bestaande video's houden de oude.
 - **Wat iedereen weet, staat op één plek.** In het visualizer-project: `WERKWIJZE.md` (vaste regels voor elke video, captions, het plan
   voor een nieuw nummer), `nummers/<id>.md` (alles over één nummer: waar het over gaat, fases, eigen regels, teksten) en de releasedatum in

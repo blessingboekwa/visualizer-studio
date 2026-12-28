@@ -106,9 +106,11 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
       };
     });
     // Is er al een versere meting (volgers.mjs meet vaker), dan blijft die staan.
-    const vers = Object.fromEntries((await alles(`stat_posts?select=id,gemeten,${TELLERS.join(",")}&order=id`)).map((r) => [r.id, r])), ouder = new Set();
+    const vers = Object.fromEntries((await alles(`stat_posts?select=id,post_id,video_nr,soort,gemeten,${TELLERS.join(",")}&order=id`)).map((r) => [r.id, r])), ouder = new Set();
     for (const r of postRijen) {
       const v = vers[r.id];
+      // Is de video verwijderd uit de studio, dan houdt de post de koppeling die hij al had.
+      if (v?.video_nr && !r.video_nr) Object.assign(r, { video_nr: v.video_nr, soort: v.soort, post_id: v.post_id });
       if (!v?.gemeten || (r.gemeten && Date.parse(r.gemeten) >= Date.parse(v.gemeten))) continue;
       ouder.add(r.id);
       for (const k of ["gemeten", ...TELLERS]) r[k] = v[k] ?? null;
@@ -230,11 +232,49 @@ export function maakStatistieken({ cfg, rest, log, droog, haal = fetch }) {
     return regels.join("\n");
   }
 
+  // Kort en met emoticons, zodat het op de telefoon in Telegram goed leest.
   async function weekrapport() {
     const d = await lees();
     const tot = plusDagen(dagNL(), -1);
     const van = plusDagen(tot, -6);
-    return [`Weekrapport ${korteDag(van)} t/m ${korteDag(tot)}`, "", ...blokPeriode(d, van, tot, 7), "", voet(d.status)].join("\n");
+    const dm = (dag) => new Date(`${dag}T12:00:00Z`).toLocaleDateString("nl-NL", { day: "numeric", month: "short", timeZone: "UTC" });
+    const ICOON = { tiktok: "🎵", instagram: "📸", youtube: "▶️" }, VOLGORDE = Object.keys(ICOON), PLEK = ["🥇", "🥈", "🥉"];
+    const kort = (t) => (t.length <= 60 ? t : `${t.slice(0, 61).replace(/\s+\S*$/, "")}…`);
+    const trend = (nu, ervoor) => (!ervoor || nu === ervoor ? "" : ` ${nu > ervoor ? "📈 +" : "📉 "}${Math.round(((nu - ervoor) / ervoor) * 100)}%`);
+    const regels = [`📊 Weekrapport muziek · ${dm(van)} t/m ${dm(tot)}`, ""];
+
+    const cijfers = platforms(d.acc, d.posts).map((pf) => ({ pf, ...accountCijfers(d.acc, pf, van, tot, 7) })).sort((a, b) => b.weergaven - a.weergaven);
+    const som = (k) => cijfers.reduce((t, c) => t + c[k], 0);
+    // Alleen vergelijken als elk kanaal een vorige week heeft, anders lijkt de groei te groot.
+    const vergelijk = cijfers.every((c) => c.ervoor || !c.weergaven);
+    regels.push(`👀 ${getal(som("weergaven"))} keer bekeken${vergelijk ? trend(som("weergaven"), som("ervoor")) : ""}`);
+    for (const c of cijfers) {
+      const volgers = c.volgersNu == null ? "" : `   👥 ${meervoud(c.volgersNu, "volger", "volgers")}${c.volgersGroei ? ` (${c.volgersGroei > 0 ? "+" : ""}${c.volgersGroei})` : ""}`;
+      regels.push(`${ICOON[c.pf] || "▫️"} ${NAAM[c.pf] || c.pf}: ${getal(c.weergaven)}${volgers}`);
+      if (c.laatsteDag && c.laatsteDag < plusDagen(tot, -1)) regels.push(`     ⚠️ cijfers t/m ${korteDag(c.laatsteDag)}`);
+    }
+
+    const inPeriode = d.posts.filter((p) => dagNL(p.geplaatst) >= van && dagNL(p.geplaatst) <= tot);
+    const videos = perVideo(inPeriode).sort((a, b) => b.weergaven - a.weergaven);
+    regels.push("", videos.length ? `🎬 ${meervoud(videos.length, "video", "video's")} geplaatst` : "😴 Deze week is er niets geplaatst.", "");
+    if (videos.length) {
+      regels.push(videos.length > 3 ? "🏆 Top 3" : "🏆 Je video's", "");
+      videos.slice(0, 3).forEach((v, i) => {
+        const gemeten = v.posts.filter((p) => p.gemeten);
+        const tel = (k) => gemeten.reduce((t, p) => t + (p[k] || 0), 0);
+        const c = [...v.posts].sort((a, b) => VOLGORDE.indexOf(a.platform) - VOLGORDE.indexOf(b.platform))
+          .map((p) => `${ICOON[p.platform] || NAAM[p.platform] || p.platform} ${p.gemeten ? getal(p.weergaven) : "–"}`);
+        if (gemeten.length) c.push(`❤️ ${getal(tel("likes"))}`);
+        for (const [icoon, k] of [["💬", "reacties"], ["🔁", "shares"], ["🔖", "saves"]]) if (tel(k)) c.push(`${icoon} ${getal(tel(k))}`);
+        regels.push(`${PLEK[i]} ${kort(naamVan(v.eerste, d.titel).replace(/^\d{2,3} /, ""))}`, `     ${c.join("   ")}`, "");
+      });
+      const beste = perSoort(inPeriode).find((x) => x.soort !== "onbekend");
+      if (beste) regels.push(`💡 Beste soort: ${beste.soort} (gemiddeld ${getal(beste.gem)} keer bekeken)`);
+    }
+    // Alleen iets over het ophalen zeggen als de cijfers oud zijn.
+    if (!d.status?.opgehaald) regels.push("⚠️ Nog geen cijfers opgehaald.");
+    else if (Date.now() - new Date(d.status.opgehaald) > 3 * 3600e3) regels.push(`⚠️ Let op: deze cijfers zijn van ${tijdNL(d.status.opgehaald)}.`);
+    return regels.join("\n").trim();
   }
 
   return { haalOp, telDagen, bewaarFout, overzicht, dagrapport, weekrapport };

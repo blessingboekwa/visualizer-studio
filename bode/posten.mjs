@@ -17,7 +17,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MAX_BESTAND, NAAM, hoortBij, leesIds, maakBuffer, opsomming, schrijfIds } from "./buffer.mjs";
-import { bekijk, hashVan, maakLichter, teZwaarVoorInstagram } from "./media.mjs";
+import { bekijk, hashVan, maakLichter, moetLichter } from "./media.mjs";
 import { eersteRegel } from "./studio.mjs";
 
 const MINUUT = 60 * 1000;
@@ -77,12 +77,12 @@ export function maakPoster({ cfg, rest, log, meld, droog, haal = fetch, media = 
   }
 
   // ---------- nieuw: inplannen ----------
-  // Elk platform krijgt het echte bestand, tenzij het daar te zwaar voor is. Hetzelfde bestand gaat maar één keer omhoog.
+  // Een te zwaar bestand wordt eerst lichter gemaakt (zie media.mjs). Hetzelfde bestand gaat maar één keer omhoog.
   async function uploadBestanden(rij, kanaal, master, info) {
     const map = mkdtempSync(join(tmpdir(), "viz-post-")), klaar = {}, bestand = {};
     try {
       for (const p of rij.platforms) {
-        const soort = p === "instagram" && teZwaarVoorInstagram(info) ? "instagram" : info.grootte > MAX_BESTAND ? "groot" : "echt";
+        const soort = p !== "youtube" && moetLichter(info, p) ? p : info.grootte > MAX_BESTAND ? "groot" : "echt";
         const pad = klaar[soort] ? null : soort === "echt" ? master : await media.maakLichter(master, join(map, `${soort}.mp4`), info, soort);
         bestand[p] = klaar[soort] ||= await buffer.upload(pad, kanaal[p].organisatie, `video-${rij.video_nr}.mp4`);
       }

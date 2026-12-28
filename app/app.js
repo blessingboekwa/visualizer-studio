@@ -58,6 +58,7 @@ let uploadBezig = false;
 let aanvragen = [];
 let feedback = [];
 let inplanningen = [];
+let geplaatstePosts = []; // alles wat echt online staat, ook handmatig geplaatst
 let posters = {}; // nr -> tijdelijke link
 let postersVoor = ""; // bij welke plaatjes die links horen
 let postersVerloopt = 0;
@@ -136,6 +137,7 @@ async function laadAlles() {
   if (demo) {
     if (!videos.length) Object.assign(window, demoGegevens());
     ({ videos, concepten, nummers, nummer_uploads: uploads, aanvragen, feedback, inplanningen } = window);
+    geplaatstePosts = demoStatistieken().posts;
     return;
   }
   const lijst = (tabel, orde, oplopend, max) => sb.from(tabel).select("*").order(orde, { ascending: oplopend }).limit(max);
@@ -146,6 +148,8 @@ async function laadAlles() {
   const mis = r.find((x) => x.error);
   if (mis) throw mis.error;
   [videos, concepten, nummers, uploads, aanvragen, feedback, inplanningen] = r.map((x) => x.data);
+  const posts = await sb.from("stat_posts").select("post_id,video_nr,platform,geplaatst,tekst,url").order("geplaatst", { ascending: false }).limit(500);
+  geplaatstePosts = posts.error ? [] : posts.data; // zonder cijfers-tabel blijft de planning werken
   await laadPosters();
 }
 
@@ -245,6 +249,44 @@ async function probeerOpnieuw(a) {
     if (error) throw error;
   }
   Object.assign(a, { fout: null, voortgang: null });
+}
+
+// Video verwijderen: eerst een knop, dan pas na een tweede tik echt weg.
+function verwijderBlok(v) {
+  const vak = el("div", { class: "verwijder" });
+  const dicht = () => vak.replaceChildren(el("button", { class: "knop rand gevaar", type: "button", onclick: open }, "Video verwijderen"));
+  function open() {
+    const reden = lopend(v.nr) ? "Deze video is ingepland. Annuleer eerst het inplannen."
+      : openFeedback(v.nr).some((f) => f.status === "bezig") ? "Claude past deze video nu aan. Wacht tot dat klaar is." : null;
+    const weg = el("button", { class: "knop rood", type: "button", onclick: async () => {
+      weg.disabled = true;
+      try {
+        await verwijderVideo(v);
+        melding("Video verwijderd.");
+        location.hash = "#/";
+      } catch (err) {
+        console.error(err);
+        melding("Verwijderen lukte niet. Probeer het opnieuw.");
+        weg.disabled = false;
+      }
+    } }, "Ja, definitief verwijderen");
+    vak.replaceChildren(el("div", { class: "blok" },
+      el("b", {}, reden || "Deze video definitief verwijderen?"),
+      reden ? null : el("p", { class: "uitleg" }, "Hij verdwijnt uit de studio, met je feedback. Je laptop wist ook het videobestand. Dit kun je niet terugdraaien."),
+      reden || v.status !== "online" ? null : el("p", { class: "uitleg" }, "Wat al op TikTok, Instagram of YouTube staat, blijft daar staan."),
+      reden ? null : weg,
+      el("button", { class: "knop rand", type: "button", onclick: dicht }, "Annuleren")));
+  }
+  dicht();
+  return vak;
+}
+async function verwijderVideo(v) {
+  if (!demo) {
+    const { error } = await sb.rpc("verwijder_video", { p_nr: v.nr });
+    if (error) throw error;
+  }
+  const i = videos.indexOf(v);
+  if (i >= 0) videos.splice(i, 1);
 }
 
 // ---------- schermen ----------
@@ -556,6 +598,143 @@ function rapportScherm() {
     r.lessen?.length ? el("ul", { class: "lessen" }, r.lessen.map((l) => el("li", {}, l.les, l.zeker === "laag" ? el("span", { class: "uitleg" }, " (nog onzeker)") : null))) : null);
 }
 
+// ---------- uploaddagen ----------
+// Eén regel per video per dag, uit de planning en uit wat echt geplaatst is.
+function uploadLijst() {
+  const regels = new Map();
+  const gehad = new Set(); // video + platform die al online staan of nog komen
+  const zet = (moment, sleutel, nr, titel, platform, soort) => {
+    const d = dagNL(moment);
+    const k = `${d}|${sleutel}|${soort}`;
+    if (!regels.has(k)) regels.set(k, { dag: d, moment, nr, titel, soort, platforms: new Set() });
+    regels.get(k).platforms.add(platform);
+    if (soort !== "mislukt") gehad.add(`${sleutel}|${platform}`);
+  };
+  // Niet elke geplaatste post weet bij welke video hij hoort: dan via de inplanning, anders via de tijd.
+  const nrVan = (p) => p.video_nr
+    || inplanningen.find((i) => `plan-${i.id}` === p.post_id)?.video_nr
+    || inplanningen.find((i) => i.status === "geplaatst" && i.platforms.includes(p.platform) && Math.abs(Date.parse(i.tijd) - Date.parse(p.geplaatst)) < 15 * 60000)?.video_nr;
+  const titelBij = (nr) => videos.find((v) => v.nr === nr)?.titel;
+  for (const p of geplaatstePosts) {
+    const nr = nrVan(p);
+    const titel = titelBij(nr) || (/\/stories\//.test(p.url || "") ? "Instagram Story" : videoNaam({ ...p, video_nr: nr }));
+    zet(p.geplaatst, nr ? `v${nr}` : p.post_id, nr, titel, p.platform, "geplaatst");
+  }
+  const online = new Set(gehad); // tot hier alleen wat echt geplaatst is
+  const rij = (i, pf, soort) => zet(i.tijd, `v${i.video_nr}`, i.video_nr, titelBij(i.video_nr) || eersteRegel(i.caption) || `Video ${i.video_nr}`, pf, soort);
+  for (const i of inplanningen) {
+    for (const pf of i.platforms) {
+      if (LOPEND.includes(i.status) && i.status !== "annuleren") rij(i, pf, "gepland");
+      else if (i.status === "geplaatst" && !online.has(`v${i.video_nr}|${pf}`)) rij(i, pf, pf === "tiktok" && i.links?.tiktok === "inbox" ? "concept" : "geplaatst");
+    }
+  }
+  // Mislukt alleen tonen als het daarna niet alsnog gelukt of opnieuw ingepland is.
+  for (const i of inplanningen.filter((x) => x.status === "mislukt")) {
+    for (const pf of i.platforms) if (!gehad.has(`v${i.video_nr}|${pf}`)) rij(i, pf, "mislukt");
+  }
+  return [...regels.values()].sort((a, b) => Date.parse(a.moment) - Date.parse(b.moment));
+}
+
+const UPLOAD_SOORT = { gepland: ["Ingepland", "wacht"], geplaatst: ["Geplaatst", "goedgekeurd"], concept: ["Zelf plaatsen in TikTok", "script"], mislukt: ["Niet gelukt", "feedback"] };
+const uur = (iso) => new Date(iso).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
+const langeDag = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const weekdag = (d) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7; // maandag = 0
+const WEEKDAGEN = ["ma", "di", "wo", "do", "vr", "za", "zo"];
+let planMaand = null; // "2026-12"
+let planDag = null; // gekozen dag, of null voor de hele maand
+
+function uploadKaart(u) {
+  const [tekst, soort] = UPLOAD_SOORT[u.soort];
+  const bekend = u.nr && videos.some((v) => v.nr === u.nr);
+  return el(bekend ? "a" : "div", { class: `kaart upload ${u.soort}`, href: bekend ? `#/video/${u.nr}` : null },
+    el("div", { class: "uur" }, uur(u.moment)),
+    el("div", { class: "tekst" },
+      el("span", { class: "titel" }, u.titel),
+      el("div", { class: "chips" }, chip(tekst, soort), [...u.platforms].map((pf) => chip(pfNaam(pf), "online")))));
+}
+
+// Een vakje voor één dag, in de weekstrook en in de maandkalender.
+function dagVak(d, lijst, { kies, gekozen = false, naam = false }) {
+  const soorten = ["gepland", "geplaatst", "concept", "mislukt"].filter((s) => lijst.some((u) => u.soort === s));
+  const hoofd = ["mislukt", "concept"].find((s) => soorten.includes(s)) || soorten[0];
+  const uitleg = lijst.length ? soorten.map((s) => `${lijst.filter((u) => u.soort === s).length} ${UPLOAD_SOORT[s][0].toLowerCase()}`).join(", ") : "niets";
+  return el("button", {
+    type: "button", onclick: kies, "aria-pressed": String(gekozen), "aria-label": `${langeDag(d)}: ${uitleg}`,
+    class: `dagvak${hoofd ? ` ${hoofd}` : ""}${d === dagNL() ? " vandaag" : ""}${gekozen ? " gekozen" : ""}`,
+  },
+    naam ? el("span", { class: "dagnaam" }, WEEKDAGEN[weekdag(d)]) : null,
+    el("span", { class: "dagnr" }, String(Number(d.slice(8)))),
+    el("span", { class: "dagtel" }, lijst.length ? `${lijst.length}×` : ""));
+}
+
+const legenda = () => el("div", { class: "legenda" },
+  ["gepland", "geplaatst", "concept", "mislukt"].map((s) => el("span", {}, el("span", { class: `blokje ${s}`, "aria-hidden": "true" }), UPLOAD_SOORT[s][0])));
+
+function planningScherm() {
+  const alle = uploadLijst();
+  planMaand ||= dagNL().slice(0, 7);
+  const eerste = `${planMaand}-01`;
+  const naarMaand = (n) => {
+    planMaand = plusDagen(eerste, n > 0 ? 32 : -1).slice(0, 7);
+    planDag = null;
+    planningScherm();
+  };
+  const dagen = [];
+  for (let d = eerste; d.startsWith(planMaand); d = plusDagen(d, 1)) dagen.push(d);
+  const van = (d) => alle.filter((u) => u.dag === d);
+  const uploadDagen = [...new Set(alle.filter((u) => u.dag.startsWith(planMaand)).map((u) => u.dag))];
+  const toonDagen = planDag ? [planDag] : uploadDagen;
+  toon(
+    el("div", { class: "maand-kop" },
+      el("button", { type: "button", class: "rond", "aria-label": "Vorige maand", onclick: () => naarMaand(-1) }, "‹"),
+      el("h1", {}, new Date(`${eerste}T12:00:00Z`).toLocaleDateString("nl-NL", { month: "long", year: "numeric", timeZone: "UTC" })),
+      el("button", { type: "button", class: "rond", "aria-label": "Volgende maand", onclick: () => naarMaand(1) }, "›")),
+    el("p", { class: "samen" }, uploadDagen.length === 1 ? "1 uploaddag deze maand" : `${uploadDagen.length} uploaddagen deze maand`),
+    el("div", { class: "plan-raster" },
+      el("div", { class: "paneel" },
+        el("div", { class: "maand" },
+          WEEKDAGEN.map((w) => el("span", { class: "weekkop" }, w)),
+          Array.from({ length: weekdag(eerste) }, () => el("span", {})),
+          dagen.map((d) => dagVak(d, van(d), { gekozen: planDag === d, kies: () => { planDag = planDag === d ? null : d; planningScherm(); } }))),
+        legenda()),
+      el("div", {},
+        planDag ? el("button", { type: "button", class: "uitlog", onclick: () => { planDag = null; planningScherm(); } }, "Toon de hele maand") : null,
+        toonDagen.length
+          ? toonDagen.map((d) => sectie(langeDag(d), van(d).map(uploadKaart), "Op deze dag wordt niets geüpload."))
+          : el("p", { class: "leeg" }, "Deze maand staat er nog niets."))),
+    demo ? el("p", { class: "uitleg" }, "Voorbeeldweergave met verzonnen gegevens.") : null);
+}
+
+function tegel(kop, getalTekst, onder, href, klasse = "", onclick = null) {
+  return el("a", { class: `tegel ${klasse}`, href, onclick },
+    el("span", { class: "tegel-kop" }, kop),
+    el("span", { class: "tegel-getal" }, getalTekst),
+    el("span", { class: "tegel-sub" }, onder));
+}
+
+function overzicht(aantalWacht) {
+  const alle = uploadLijst();
+  const vandaag = dagNL();
+  const maandag = plusDagen(vandaag, -weekdag(vandaag));
+  const week = Array.from({ length: 7 }, (_, n) => plusDagen(maandag, n));
+  const gepland = alle.filter((u) => u.soort === "gepland");
+  const volgende = gepland.find((u) => Date.parse(u.moment) > Date.now());
+  const dezeWeek = alle.filter((u) => u.soort === "geplaatst" && week.includes(u.dag)).length;
+  return el("div", { class: "overzicht" },
+    el("div", { class: "tegels dash" },
+      tegel("Wacht op jou", String(aantalWacht), aantalWacht ? "om te bekijken" : "alles is bekeken", "#/", "merk-vlak",
+        (e) => { e.preventDefault(); document.querySelector(".kolommen")?.scrollIntoView({ behavior: "smooth" }); }),
+      tegel("Volgende upload", volgende ? korteDag(volgende.dag) : "–", volgende ? `om ${uur(volgende.moment)}` : "niets ingepland", "#/planning", "blauw-vlak"),
+      tegel("Ingepland", String(gepland.length), "uploads klaar", "#/planning", "paars-vlak"),
+      tegel("Deze week", String(dezeWeek), "geplaatst · bekijk weergaven", "#/weergaven", "groen-vlak")),
+    el("section", { class: "paneel" },
+      el("h2", {}, "Deze week"),
+      el("div", { class: "week" }, week.map((d) => dagVak(d, alle.filter((u) => u.dag === d), {
+        naam: true, kies: () => { planDag = d; planMaand = d.slice(0, 7); location.hash = "#/planning"; },
+      }))),
+      legenda()));
+}
+
 function startScherm() {
   const wachtConcepten = concepten.filter((c) => c.status === "wacht");
   // Video's met open feedback staan apart: daar is Claude mee bezig, niet jij.
@@ -569,12 +748,8 @@ function startScherm() {
   const online = videos.filter((v) => v.status === "online");
   toon(
     meldingenBlok(),
+    overzicht(wachtConcepten.length + wachtVideos.length),
     rapportBlok(),
-    el("div", { class: "rij start-knoppen" },
-      el("a", { class: "knop aanvraag-knop", href: "#/aanvragen" }, "+ Nieuwe video"),
-      el("a", { class: "knop rand aanvraag-knop", href: "#/nummers" }, "Liedjes"),
-      el("a", { class: "knop rand aanvraag-knop", href: "#/weergaven" }, "Weergaven"),
-      el("a", { class: "knop rand aanvraag-knop", href: "#/statistieken" }, "Statistieken")),
     el("div", { class: "kolommen" },
       el("div", {},
         sectie("Wacht op jou", [...wachtConcepten.map(kaartConcept), ...wachtVideos.map(kaartVideo)], "Niets te doen. Alles is bekeken."),
@@ -877,7 +1052,8 @@ async function videoScherm(nr, actueel = () => true) {
       v.caption ? el("div", { class: "blok" }, el("span", { class: "label" }, "Caption"), v.caption) : null,
       v.youtube_titel ? el("div", { class: "blok" }, el("span", { class: "label" }, "Titel op YouTube"), v.youtube_titel) : null,
       ...knoppen,
-      feedbackLijst(v, speler)].filter((k) => k != null && k !== false));
+      feedbackLijst(v, speler),
+      verwijderBlok(v)].filter((k) => k != null && k !== false));
   };
   async function wijzig(e, status, tekst) {
     e.currentTarget.disabled = true;
@@ -1176,6 +1352,7 @@ function inlogScherm() {
     el("label", { for: "ww" }, "Wachtwoord"), ww,
     knop, fout);
   toon(form);
+  document.getElementById("menu").hidden = true;
   mail.focus();
 }
 
@@ -1474,7 +1651,15 @@ async function route({ blijf = false } = {}) {
   else if ((m = h.match(/^#\/weergaven(?:\/(.+))?$/))) await weergavenScherm(m[1] ? decodeURIComponent(m[1]) : null, actueel);
   else if (h === "#/rapport") rapportScherm();
   else if (h === "#/statistieken") await statistiekScherm(actueel);
+  else if (h === "#/planning") planningScherm();
   else startScherm();
+  const menu = document.getElementById("menu");
+  menu.hidden = false;
+  const tab = h.startsWith("#/weergaven") ? "#/statistieken" : h || "#/";
+  for (const a of menu.querySelectorAll("a")) {
+    if (a.getAttribute("href") === tab) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
   if (blijf) return; // zelfde scherm, alleen ververst: niet naar boven springen
   scherm.focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -1564,6 +1749,9 @@ function demoGegevens() {
       { id: 3, onderwerp: "Kermis in de regen", soort: "sfeer", nummer: "zomernacht", status: "ontvangen", fout: "Claude deed er langer dan 45 minuten over.", postdatum: null, gemaakt: geleden(300) }],
     feedback: [{ id: 4, video_nr: "12", versie: 1, over: "video", tijdstip_s: 7.2, tekst: "De camera draait te snel.", status: "klaar", antwoord: "De camera draait nu half zo snel (versie 2).", gemaakt: geleden(1440) },
       { id: 6, video_nr: "11", versie: 1, over: "video", tijdstip_s: 3.1, tekst: "Mag het licht warmer?", status: "bezig", voortgang: "Losse beelden maken", antwoord: null, gemaakt: geleden(9) }],
-    inplanningen: [],
+    inplanningen: [[4, "10", 1, "ingepland"], [3, "09", 3, "ingepland"], [2, "02", -6, "geplaatst", { tiktok: "inbox" }], [1, "12", -2, "mislukt"]].map(([id, video_nr, dagen, status, links = {}]) => {
+      const d = new Date(nu + dagen * 864e5); d.setHours(18, 0, 0, 0);
+      return { id, video_nr, tijd: d.toISOString(), status, links, fout: status === "mislukt" ? "Uploaden lukte niet." : null, platforms: video_nr === "09" ? ["youtube"] : ["tiktok", "instagram"], tiktok_modus: links.tiktok ? "inbox" : "direct", caption: "" };
+    }),
   };
 }

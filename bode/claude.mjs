@@ -12,8 +12,12 @@ export function maakClaude({ project, log }) {
   // ---------- Claude Code zonder venster ----------
   // Standaard alleen lezen en zoeken in het visualizer-project. `schrijven` = de paden die hij wel mag veranderen.
   // Met `sessie` gaat hij verder in hetzelfde gesprek. Geeft { tekst, sessie }.
-  return async function claude(prompt, { schrijven = [], minuten = 25, sessie = null } = {}) {
+  return async function claude(prompt, { schrijven = [], minuten = 25, sessie = null, model = null } = {}) {
+    // model: alleen als expliciet meegegeven; anders de Pro-standaard (Opus). Controle- en herstel-rondes
+    // gebruiken Sonnet: zelfde controles, veel lichter voor je Pro-limiet. De eerste (bouw/verwerk) ronde
+    // blijft op de standaard, want daarin zit het echte creatieve werk.
     const args = [...CLAUDE.slice(1), "-p", "--output-format", "json", "--strict-mcp-config", "--disable-slash-commands", "--permission-mode", "default",
+      ...(model ? ["--model", model] : []),
       ...(sessie ? ["--resume", sessie] : []),
       "--tools", schrijven.length ? "Read,Glob,Grep,Edit,Write" : "Read,Glob,Grep",
       "--allowedTools", "Read(./**)", ...schrijven,

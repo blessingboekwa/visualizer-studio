@@ -133,7 +133,7 @@ export async function startNep({ poort = 0, app = false } = {}) {
       if (!dienst && !getekend && req.headers.authorization !== `Bearer ${JWT}`) fout("42501", 401, "geen toegang");
       if (pad.startsWith("/rest/v1/rpc/")) {
         const b = json(), v = db.videos.find((x) => x.nr === b.p_nr), a = db.aanvragen.find((x) => x.id === b.p_id);
-        ({ zet_voorrang: () => { v.voorrang = b.p_aan ? new Date().toISOString() : null; }, markeer_online: () => { v.status = "online"; }, probeer_opnieuw: () => { a.fout = null; a.voortgang = null; } })[pad.slice(13)]();
+        ({ zet_voorrang: () => { v.voorrang = b.p_aan ? new Date().toISOString() : null; }, markeer_online: () => { v.status = "online"; }, verwijder_video: () => { db.verwijderd.push({ nr: v.nr, titel: v.titel, gevraagd: new Date().toISOString(), klaar: null }); db.videos.splice(db.videos.indexOf(v), 1); for (const t of ["feedback", "inplanningen"]) db[t] = db[t].filter((x) => x.video_nr !== v.nr); }, probeer_opnieuw: () => { a.fout = null; a.voortgang = null; } })[pad.slice(13)]();
         return stuur(res, 204, "");
       }
       if (pad.startsWith("/rest/v1/")) return stuur(res, 200, JSON.stringify(tabelVerzoek(req.method, pad.slice(9), url.searchParams, req.method === "GET" || req.method === "DELETE" ? null : json(), String(req.headers.prefer || ""), dienst)));

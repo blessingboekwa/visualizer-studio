@@ -21,7 +21,7 @@ App, bode en klusjesman voor Blessings muziekvisualizers. Lees eerst `docs/proje
 ## Tests
 
 ```
-node --test bode/bode.test.mjs bode/posten.test.mjs bode/backup.test.mjs bode/klus.test.mjs
+node --test bode/bode.test.mjs bode/posten.test.mjs bode/backup.test.mjs bode/klus.test.mjs bode/verwijderen.test.mjs
 ```
 
 Duurt ongeveer een minuut, zonder internet, zonder echte Claude en zonder echte render. De app met een nagemaakte database: `node bode/test/nep-supabase.mjs` en open `http://localhost:8787` (elk mailadres, wachtwoord `test`). Alleen de vormgeving: voeg `?demo` toe aan het adres.
