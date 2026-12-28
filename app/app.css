@@ -239,3 +239,7 @@ a.top-link .top-titel { text-decoration: underline; text-decoration-color: var(-
 .inlog input[type="file"]::file-selector-button { font: inherit; font-weight: 700; min-height: 40px; padding: 0 14px; margin-right: 10px; border: 0; border-radius: 10px; background: var(--merk); color: var(--op-merk); }
 progress { width: 100%; height: 12px; accent-color: var(--accent); }
 @media (min-width: 900px) { .twee { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 32px; align-items: start; } }
+
+.knop.rand.gevaar { border-color: #B3261E; }
+.verwijder { margin-top: 24px; }
+.verwijder .blok { display: flex; flex-direction: column; gap: 10px; }
