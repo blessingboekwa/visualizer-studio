@@ -45,7 +45,8 @@ const SOORTEN = [
 ];
 const SNEL_VIDEO = ["Te donker", "Camera rustiger", "Tekst groter", "Andere eerste tekst"];
 const SNEL_CAPTION = ["Korter", "Andere hashtags", "Vraag toevoegen"];
-const MAX_UPLOAD = 50 * 1024 * 1024; // meer neemt de opslag niet aan
+const MAX_UPLOAD = 100 * 1024 * 1024;
+const DEEL = 45 * 1024 * 1024; // de opslag neemt 50 MB per keer: groter gaat in stukken
 const LINK_GELDIG = 3600; // seconden dat een video- of stilllink werkt
 
 let videos = [];
@@ -1132,7 +1133,16 @@ function aanvraagScherm() {
 
 // ---------- liedjes: de lijst, en een nieuw liedje of een nieuwe versie uploaden ----------
 // Met een voortgangsbalk, want een wav is al gauw 40 MB. Dat kan alleen met XMLHttpRequest.
+// Een groot bestand gaat in stukken (pad.deel0van3, ...); de server plakt ze weer aan elkaar.
 async function stuurAudio(bestand, pad, voortgang) {
+  if (!demo && bestand.size > DEEL) {
+    const n = Math.ceil(bestand.size / DEEL);
+    for (let i = 0; i < n; i++) {
+      const stuk = bestand.slice(i * DEEL, (i + 1) * DEEL, "application/octet-stream");
+      await stuurAudio(stuk, `${pad}.deel${i}van${n}`, (deel) => voortgang((i + deel) / n));
+    }
+    return;
+  }
   if (demo) {
     for (let i = 1; i <= 10; i++) { await new Promise((ok) => setTimeout(ok, 60)); voortgang(i / 10); }
     return;
@@ -1183,7 +1193,7 @@ function nummersScherm() {
     if (b) {
       bestandTekst.textContent = `${b.name} (${mb(b.size)})`;
       if (!titel.value) titel.value = b.name.replace(/\.[^.]+$/, "").slice(0, 80);
-      if (b.size > MAX_UPLOAD) fout.textContent = `Dit bestand is ${mb(b.size)}; in de app past tot 50 MB. Zet het op je laptop in de map visualizer\\audio, of maak er een flac van: die klinkt precies hetzelfde en is ongeveer de helft kleiner.`;
+      if (b.size > MAX_UPLOAD) fout.textContent = `Dit bestand is ${mb(b.size)}; in de app past tot 100 MB. Maak er een flac van: die klinkt precies hetzelfde en is ongeveer de helft kleiner.`;
       if (!b.size) fout.textContent = "Dit bestand is leeg. Kies een ander bestand.";
     }
     werkBij();
@@ -1215,7 +1225,7 @@ function nummersScherm() {
       await route(); // je kunt intussen op een ander scherm zijn
     } catch (err) {
       console.error(err);
-      fout.textContent = /^413|too large|exceeded/i.test(err.message) ? "Dit bestand is te groot voor de app. Zet het op je laptop in de map visualizer\\audio." : "Uploaden lukte niet. Kijk of je internet werkt en probeer het opnieuw.";
+      fout.textContent = /^413|too large|exceeded/i.test(err.message) ? "Dit bestand is te groot voor de app." : "Uploaden lukte niet. Kijk of je internet werkt en probeer het opnieuw.";
       knop.disabled = kies.disabled = false;
       bezig.hidden = true;
     } finally {

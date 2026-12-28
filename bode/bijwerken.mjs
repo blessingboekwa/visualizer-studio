@@ -4,7 +4,7 @@
 //   videos()    nieuwe en veranderde video's: verkleinde bekijkversie en omslag naar de studio
 //   meldKlaar() één melding als er een concept of aanpassing klaarstaat
 // De echte video's blijven op de laptop; daarvandaan worden ze ook gepost.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, appendFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { bekijk, geluidInfo, hashVan, maakPoster, maakPreview } from "./media.mjs";
@@ -88,15 +88,32 @@ export function maakBijwerker({ cfg, api, rest, haalBestand, log, meld, droog, m
   }
 
   // ---------- nummers ----------
+  // Grote bestanden komen in stukken binnen (pad.deel0van3, ...). Geeft terug wat er in de opslag stond.
+  async function haalUpload(pad, doel) {
+    const [map, naam] = pad.split("/");
+    const lijst = await api("/storage/v1/object/list/audio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefix: map, search: naam, limit: 100 }) });
+    const rij = Array.isArray(lijst) ? lijst : await lijst.json();
+    const delen = rij.map((x) => x.name.match(/\.deel(\d+)van(\d+)$/) && x.name).filter((x) => x && x.startsWith(`${naam}.deel`));
+    if (!delen.length) { await haalBestand(`/storage/v1/object/audio/${pad}`, doel); return [pad]; }
+    const n = Number(delen[0].match(/van(\d+)$/)[1]);
+    writeFileSync(doel, "");
+    for (let i = 0; i < n; i++) {
+      const stuk = `${map}/${naam}.deel${i}van${n}`;
+      await haalBestand(`/storage/v1/object/audio/${stuk}`, `${doel}.stuk`);
+      appendFileSync(doel, readFileSync(`${doel}.stuk`));
+    }
+    rmSync(`${doel}.stuk`, { force: true });
+    return Array.from({ length: n }, (_, i) => `${map}/${naam}.deel${i}van${n}`);
+  }
   async function haalUploads() {
     for (const u of await rest("nummer_uploads?status=eq.nieuw&select=*&order=id")) {
       log(`Liedje ontvangen uit de app: ${u.bestandsnaam} (${u.soort === "versie" ? `nieuwe versie van ${u.nummer}` : `nieuw: ${u.titel}`}).`);
       if (droog) continue;
       const map = mkdtempSync(join(tmpdir(), "viz-audio-"));
-      let status = "klaar", antwoord;
+      let status = "klaar", antwoord, stukken = [u.pad];
       try {
         const bron = join(map, `upload${extname(u.pad)}`);
-        await haalBestand(`/storage/v1/object/audio/${u.pad}`, bron);
+        stukken = await haalUpload(u.pad, bron);
         antwoord = (await voegNummerToe({ project: cfg.project, bron, soort: u.soort, titel: u.titel || "", nummerId: u.nummer })).antwoord;
         if (u.soort === "nieuw") antwoord += " Vertel Hermes nog wanneer het uitkomt en waar het over gaat.";
       } catch (err) {
@@ -106,7 +123,7 @@ export function maakBijwerker({ cfg, api, rest, haalBestand, log, meld, droog, m
         log(`Liedje ${u.bestandsnaam}: ${err.message}`);
       } finally { rmSync(map, { recursive: true, force: true }); }
       await rest(`nummer_uploads?id=eq.${u.id}`, PATCH({ status, antwoord, bijgewerkt: nu() }));
-      await api("/storage/v1/object/audio", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: [u.pad] }) }).catch((err) => log(`Upload opruimen: ${err.message}`));
+      await api("/storage/v1/object/audio", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: stukken }) }).catch((err) => log(`Upload opruimen: ${err.message}`));
       await meld({ titel: status === "klaar" ? "Je liedje staat klaar" : "Liedje niet toegevoegd", tekst: antwoord.slice(0, 200), pad: "#/nummers" });
     }
   }

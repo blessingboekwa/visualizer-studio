@@ -104,6 +104,10 @@ describe("bode", { concurrency: 3 }, () => {
     const o = await opzet(t);
     const app = (bron, velden) => { const pad = `nieuw/${crypto.randomUUID()}.${bron.split(".").pop()}`; o.nep.bakken.audio.set(pad, { inhoud: readFileSync(v(bron)), type: "audio/wav", gemaakt: new Date().toISOString() }); return o.nep.voeg("nummer_uploads", { bestandsnaam: bron, pad, ...velden }); };
     const nieuw = app("lied3.mp3", { soort: "nieuw", titel: "Zomer: nacht?" }), versie = app("lied2.wav", { soort: "versie", nummer: "kerst" }), fout = app("tekst.mp3", { soort: "nieuw", titel: "Kapot" });
+    // Een groot bestand komt in stukken binnen: zet het liedje in drie delen in de bak.
+    const heel = [...o.nep.bakken.audio.keys()].find((p) => p.endsWith(".mp3")), geheel = o.nep.bakken.audio.get(heel), derde = Math.ceil(geheel.inhoud.length / 3);
+    o.nep.bakken.audio.delete(heel);
+    for (let i = 0; i < 3; i++) o.nep.bakken.audio.set(`${heel}.deel${i}van3`, { ...geheel, inhoud: geheel.inhoud.subarray(i * derde, (i + 1) * derde) });
     const r = await o.bode(); assert.equal(r.code, 0, r.uit);
     assert.equal(nieuw.status, "klaar"); assert.match(nieuw.antwoord, /"Zomer: nacht\?" staat in de lijst \(0:09\).*wav of flac/);
     assert.equal(versie.status, "klaar"); assert.match(versie.antwoord, /deze versie \(0:11\).*3 seconden langer/);
