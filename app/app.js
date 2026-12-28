@@ -23,7 +23,7 @@ const STATUS = {
 };
 const FEEDBACK_STATUS = {
   nieuw: ["Verstuurd", "feedback"],
-  ontvangen: ["Ontvangen door je laptop", "feedback"],
+  ontvangen: ["Ontvangen door de server", "feedback"],
   bezig: ["Claude past aan", "feedback"],
   klaar: ["Aangepast", "goedgekeurd"],
   niet_gedaan: ["Niet aangepast", "online"],
@@ -36,7 +36,7 @@ const AANVRAAG_STATUS = {
   goedgekeurd: ["Video wordt gemaakt", "bezig"],
   gemaakt: ["Video gemaakt", "goedgekeurd"],
 };
-const UPLOAD_STATUS = { nieuw: ["Je laptop zet hem klaar", "bezig"], klaar: ["Toegevoegd", "goedgekeurd"], mislukt: ["Niet toegevoegd", "feedback"] };
+const UPLOAD_STATUS = { nieuw: ["De server zet hem klaar", "bezig"], klaar: ["Toegevoegd", "goedgekeurd"], mislukt: ["Niet toegevoegd", "feedback"] };
 const SOORTEN = [
   ["verhaal", "Verhaal", "Een klein verhaal of gevoel, met tekst in beeld die je aan iemand wilt doorsturen."],
   ["sfeer", "Sfeer", "Vooral beeld en muziek, met weinig tekst."],
@@ -188,7 +188,7 @@ async function laadLaptop() {
   const online = Date.now() - new Date(gezien).getTime() < 15 * 60 * 1000;
   p.hidden = false;
   p.classList.toggle("uit", !online);
-  t.textContent = online ? "Laptop thuis online" : `Laptop thuis offline sinds ${datum(gezien)}`;
+  t.textContent = online ? "Server online" : `Server offline sinds ${datum(gezien)}`;
 }
 
 // Schrijven: in de voorbeeldweergave alleen in het geheugen.
@@ -273,7 +273,7 @@ function verwijderBlok(v) {
     } }, "Ja, definitief verwijderen");
     vak.replaceChildren(el("div", { class: "blok" },
       el("b", {}, reden || "Deze video definitief verwijderen?"),
-      reden ? null : el("p", { class: "uitleg" }, "Hij verdwijnt uit de studio, met je feedback. Je laptop wist ook het videobestand. Dit kun je niet terugdraaien."),
+      reden ? null : el("p", { class: "uitleg" }, "Hij verdwijnt uit de studio, met je feedback. De server wist ook het videobestand. Dit kun je niet terugdraaien."),
       reden || v.status !== "online" ? null : el("p", { class: "uitleg" }, "Wat al op TikTok, Instagram of YouTube staat, blijft daar staan."),
       reden ? null : weg,
       el("button", { class: "knop rand", type: "button", onclick: dicht }, "Annuleren")));
@@ -587,7 +587,7 @@ function rapportBlok() {
 }
 function rapportScherm() {
   const terug = el("a", { class: "terug", href: "#/" }, "‹ Start"), r = rapport;
-  if (!r) return toon(terug, el("h1", {}, "Avondrapport"), el("p", { class: "leeg" }, "Er is nog geen rapport. Het komt elke avond om 22:00, als je laptop aanstaat."));
+  if (!r) return toon(terug, el("h1", {}, "Avondrapport"), el("p", { class: "leeg" }, "Er is nog geen rapport. Het komt elke avond om 22:00, als je laptop aanstaat (de rapporten draaien daar nog)."));
   rapportGezien();
   toon(terug, el("h1", { class: "rap-kop" }, `📊 Avondrapport · ${r.datum}`),
     el("div", { class: "rapport" }, rapportKern(r), r.concept ? el("p", { class: "rap-regel" }, el("span", { "aria-hidden": "true" }, "💡"), el("span", {}, el("b", {}, "Nieuw concept: "), r.concept)) : null),
@@ -957,7 +957,7 @@ async function videoScherm(nr, actueel = () => true) {
         const demoRij = await bewaar("feedback", "insert", rij);
         if (!demo) await laadAlles();
         else if (demoRij) feedback = window.feedback;
-        melding("Verstuurd naar je laptop");
+        melding("Verstuurd naar de server");
         modus = "rust";
         teken();
       } catch (err) {
@@ -1220,7 +1220,7 @@ function nummersScherm() {
       });
       await bewaar("nummer_uploads", "insert", { soort: wat(), nummer: wat() === "versie" ? lijst.waarde() : null, titel: wat() === "nieuw" ? titel.value.trim() : null, bestandsnaam: b.name.slice(-200), pad });
       uploadBezig = false;
-      melding("Verstuurd. Je laptop zet het liedje klaar.");
+      melding("Verstuurd. De server zet het liedje klaar.");
       await laadAlles();
       await route(); // je kunt intussen op een ander scherm zijn
     } catch (err) {
@@ -1325,7 +1325,7 @@ function conceptScherm(id) {
     } else {
       midden = [
         ...conceptBlokken(tekst), ...extra,
-        el("p", { class: "uitleg" }, "Na je akkoord bouwt Claude de scène en rendert je laptop de video. Dat duurt ongeveer een half uur tot anderhalf uur."),
+        el("p", { class: "uitleg" }, "Na akkoord bouwt Claude de scène en rendert de server de video op een videokaart. Dat duurt meestal een paar minuten."),
         el("button", { class: "knop", type: "button", onclick: () => beoordeel("goedgekeurd") }, "Goedkeuren"),
         el("div", { class: "rij" },
           el("button", { class: "knop rand", type: "button", onclick: () => { modus = "aanpassen"; teken(); } }, "Aanpassen"),
